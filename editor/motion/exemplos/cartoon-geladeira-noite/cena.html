@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Geladeira à noite: teste de direção de cena no cartoon realista (6 planos, 12,6 s). pessoa fictícia, sem voz -->
+<script>window.TELA = { w: 1080, h: 1920 }; window.DADOS = { video: null, audio: null, fps: 30, duracao: 12.6, palavras: [{ p: "Só", i: 3.0, f: 3.25 }, { p: "um", i: 3.27, f: 3.45 }, { p: "pedacinho", i: 3.47, f: 4.15 }, { p: "Opa,", i: 8.75, f: 9.05 }, { p: "o", i: 9.12, f: 9.22 }, { p: "feedback!", i: 9.24, f: 9.85 }] };</script>
+<link rel="stylesheet" href="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/base.css">
+<link rel="stylesheet" href="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/estilos/consultorio.css">
+<div id="tela"><div id="papel"></div><canvas id="video"></canvas></div>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/motor.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/legenda.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/modelos.js"></script>
+<script type="importmap">{"imports": {"three": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/three/build/three.module.js",
+  "three/addons/": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/three/examples/jsm/",
+  "postprocessing": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/postprocessing/build/index.js"}}</script>
+<script type="module">
+import { camadaRealista, THREE } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/camada-realista.js';
+import { cozinhaNoite } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/cenarios-realistas.js';
+import { cameraPorChaves } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/camada.js';
+import { desenharPalito, estadoNoTempo, bocaNaFala, bracoPalito } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/palito.js';
+
+// planos: começo de cada um, em segundos
+const ABRE = 0, DENTRO = 2.4, BOLO = 4.6, CELULAR = 6.4, ROSTO = 8.4, FIM = 10.3;
+const VIBRA = 5.6, MORDE = 11.15, FECHA = 11.55;
+const passo = (t, a, b) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
+const porta = (t) => passo(t, 0.45, 1.25) * (1 - passo(t, FECHA, FECHA + 0.7));
+
+const atuacao = [
+  { t: 0, expr: 'neutro', olhar: 1 }, { t: 1.0, expr: 'surpreso', olhar: 1 }, { t: 1.7, expr: 'desejo', olhar: 1 },
+  { t: DENTRO, expr: 'desejo', olhar: 0, pose: 'pensando' }, { t: 2.95, expr: 'desconfiado', olhar: -0.8, pose: 'pensando' }, { t: 3.45, expr: 'desejo', olhar: 0.3, pose: 'alcancando' },
+  { t: ROSTO - 0.2, expr: 'surpreso', olhar: 0.6, pose: 'celular', objeto: 'celular' }, { t: 9.3, expr: 'feliz', olhar: 0.6, pose: 'celular', objeto: 'celular' }, { t: 9.95, expr: 'satisfeito', olhar: 0, pose: 'celular', objeto: 'celular' },
+  { t: FIM - 0.3, expr: 'feliz', olhar: 0.5, pose: 'cintura', objeto: 'maca' }, { t: 10.85, expr: 'mordendo', olhar: 0.5, pose: 'provando', objeto: 'maca' }, { t: MORDE + 0.05, expr: 'mastigando', olhar: 0.2, pose: 'provando', objeto: 'maca', mordidas: 1 }, { t: 11.9, expr: 'satisfeito', olhar: 0, pose: 'cintura', objeto: 'maca', mordidas: 1 },
+].map((e) => ({ pose: 'parado', ...e }));
+
+// tela do celular: desenhada aqui (bloqueio com hora e um aviso fictício), com os segundos andando.
+// Tela de app próprio: réplica feita com o código do app, nunca print.
+const cv = Object.assign(document.createElement('canvas'), { width: 780, height: 1688 }), g2 = cv.getContext('2d');
+const corMarca = getComputedStyle(document.documentElement).getPropertyValue('--destaque').trim() || '#2f8f6a';
+function pintarTela(seg) {
+  g2.save(); g2.beginPath(); g2.roundRect(0, 0, 780, 1688, 70); g2.clip();
+  const f = g2.createLinearGradient(0, 0, 0, 1688); f.addColorStop(0, '#1d2a35'); f.addColorStop(1, '#0d1318'); g2.fillStyle = f; g2.fillRect(0, 0, 780, 1688);
+  g2.fillStyle = '#f2f4f6'; g2.textAlign = 'center'; g2.font = '600 44px Archivo, sans-serif'; g2.fillText('quinta-feira, 14 de março', 390, 300);
+  g2.font = '800 220px Archivo, sans-serif'; g2.fillText('23:4' + seg, 390, 520);
+  g2.fillStyle = 'rgba(255,255,255,0.14)'; g2.beginPath(); g2.roundRect(50, 640, 680, 210, 44); g2.fill();
+  g2.fillStyle = corMarca; g2.beginPath(); g2.roundRect(86, 680, 84, 84, 22); g2.fill();
+  g2.textAlign = 'left'; g2.fillStyle = '#f2f4f6'; g2.font = '700 40px Archivo, sans-serif'; g2.fillText('Lembrete', 200, 712);
+  g2.font = '500 36px Archivo, sans-serif'; g2.fillStyle = 'rgba(242,244,246,0.85)'; g2.fillText('Sua consulta é amanhã às 9h', 200, 768);
+  g2.restore();
+}
+
+const camada = camadaRealista({ luz: 'noite', montar: async (k) => {
+  await document.fonts.ready;
+  const C = await cozinhaNoite(k), v = (p) => new THREE.Vector3(...p), [px, py, pz] = C.lugares.geladeira;
+  const P = k.cartao({ altura: 1.75, proprio: (t) => t < DENTRO || t >= FIM ? 0.2 + 0.2 * porta(t) : t < ROSTO ? 0.1 : 0.2,
+    contraluz: (t) => t >= ROSTO && t < FIM ? { cor: '#dff0e6', lado: 1, forca: 0.75 } : t >= DENTRO && t < CELULAR ? null : { cor: '#ffdca6', lado: 1, forca: 0.95 * porta(t) },
+    desenhar: (g, t) => desenharPalito(g, { pessoa: 'amiga', ...estadoNoTempo(atuacao, t), t, piscar: (t + 0.6) % 2.9 < 0.1, boca: bocaNaFala(DADOS.palavras, t), linha: t < DENTRO ? 1.3 : 1.1 }) });
+  P.position.set(px, py, pz); k.cena.add(P); const pes = [-0.09, 0.09].map((d) => k.contato(px + d, pz, 0.3, 0.012));
+
+  // braço do plano do bolo
+  const braco = bracoPalito(k, { raio: 0.011 });
+  // celular visto pelos olhos dela: preso à câmera
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true;
+  const fone = new THREE.Group(), { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
+  const corpo = new THREE.Mesh(new RoundedBoxGeometry(0.0775, 0.162, 0.008, 5, 0.0039), k.mundo('#1d2329', { roughness: 0.35, metalness: 0.5 }));
+  const visor = new THREE.Mesh(new THREE.PlaneGeometry(0.0715, 0.0715 * 1688 / 780), new THREE.MeshBasicMaterial({ map: tex, transparent: true, color: new THREE.Color(0.98, 0.98, 0.98) })); visor.position.z = 0.0043;
+  fone.add(corpo, visor); k.cena.add(fone);
+  const maos = [-1, 1].map((s) => bracoPalito(k, { raio: 0.0038, pai: fone }));
+  const solto = new THREE.Matrix4();
+  maos.forEach((m, i) => { const s = i ? 1 : -1; m.userData.mover([s * 0.075, -0.2, 0.03], [s * 0.041, -0.022, 0.006], [s * 0.022, -0.01, 0.01]); });
+  const brilho = new THREE.PointLight('#e8f5ea', 0, 1.6, 1.8); k.cena.add(brilho);
+
+  const cam = [
+    [ABRE, cameraPorChaves([{ t: 0, pos: [-0.35, 1.4, 1.75], olhar: [0.3, 1.02, -2.6], fov: 43 }, { t: DENTRO, pos: [-0.2, 1.3, 1.15], olhar: [0.32, 1.06, -2.6], fov: 43 }], { entrada: 0.3, saida: 0.1 }), () => P.position],
+    [DENTRO, cameraPorChaves([{ t: DENTRO, pos: C.dentro(0.0, 1.44, -0.25), olhar: [px, 1.16, pz], fov: 56 }, { t: BOLO, pos: C.dentro(-0.02, 1.43, -0.2), olhar: [px, 1.18, pz], fov: 52 }], { entrada: 0.1, saida: 0.1 }), () => v([px, 1.2, pz])],
+    [BOLO, cameraPorChaves([{ t: BOLO, pos: C.dentro(-0.22, 1.5, 0.98), olhar: C.dentro(0.04, 1.33, 0.06), fov: 33 }, { t: CELULAR, pos: C.dentro(-0.14, 1.47, 0.84), olhar: C.dentro(0.05, 1.33, 0.06), fov: 32 }], { entrada: 0.1, saida: 0.1 }), () => v(C.bolo)],
+    [CELULAR, cameraPorChaves([{ t: CELULAR, pos: [px, 1.34, pz + 0.1], olhar: C.dentro(-0.1, 1.12, 0), fov: 40 }, { t: ROSTO, pos: [px + 0.03, 1.32, pz + 0.07], olhar: C.dentro(-0.02, 1.16, 0), fov: 40 }], { entrada: 0.1, saida: 0.1 }), null],
+    [ROSTO, cameraPorChaves([{ t: ROSTO, pos: [-0.2, 1.2, -0.3], olhar: [px + 0.06, 1.1, pz], fov: 40 }, { t: FIM, pos: [0.0, 1.22, -0.75], olhar: [px + 0.07, 1.13, pz], fov: 40 }], { entrada: 0.1, saida: 0.1 }), () => v([px, 1.2, pz])],
+    [FIM, cameraPorChaves([{ t: FIM, pos: [-0.1, 1.2, 0.0], olhar: [0.18, 1.06, -2.4], fov: 42 }, { t: 12.6, pos: [-0.35, 1.32, 1.1], olhar: [0.2, 1.04, -2.5], fov: 43 }], { entrada: 0.2, saida: 0.3 }), () => P.position],
+  ];
+  return (t) => {
+    const i = cam.findLastIndex((c) => t >= c[0] - 1e-4), [ini, mover, alvo] = cam[i];
+    mover(k.camera, t); C.abrir(porta(t)); C.animar(t);
+    const pov = ini === CELULAR, detalhe = ini === BOLO;
+    P.visible = !pov && !detalhe; for (const p of pes) p.visible = P.visible; fone.visible = pov; braco.visible = detalhe;
+    brilho.intensity = ini === ROSTO ? 0.55 : 0; brilho.position.set(px + 0.28, 1.12, pz + 0.3);
+    if (detalhe) { // a mão avança, o celular vibra, ela trava e recua um pouco
+      const x = passo(t, BOLO - 0.2, VIBRA) * 0.9 - passo(t, VIBRA + 0.05, VIBRA + 0.3) * 0.22, tr = t > VIBRA && t < VIBRA + 0.45 ? 0.004 * Math.sin(t * 120) : 0;
+      const a = v(C.dentro(-0.5, 1.2, 0.6)), b = v(C.dentro(0.0, 1.4, 0.17)), m = a.clone().lerp(b, x); braco.userData.mover(C.dentro(-0.8, 0.95, 0.75), [m.x, m.y + tr, m.z], [0, 0.07, 0]);
+    }
+    if (pov) {
+      const s = passo(t, CELULAR - 0.15, CELULAR + 0.4); fone.position.set(0.003 * Math.sin(t * 1.3), -0.07 * (1 - s) - 0.004 + 0.002 * Math.sin(t * 1.9), -0.285 + 0.02 * (1 - s)); fone.rotation.set(-0.06, 0.05 * Math.sin(t * 0.9), -0.05 + 0.015 * Math.sin(t * 1.1));
+      // fora da hierarquia da câmera: o desfoque de lente mexe a câmera, e o celular tem de ficar parado no mundo
+      k.camera.updateMatrixWorld(); fone.updateMatrix(); solto.multiplyMatrices(k.camera.matrixWorld, fone.matrix); solto.decompose(fone.position, fone.quaternion, fone.scale);
+      pintarTela(t - CELULAR < 1 ? 7 : 8); tex.needsUpdate = true;
+    }
+    return { abertura: pov ? 0.0045 : detalhe ? 0.006 : ini === DENTRO ? 0.011 : 0.02, foco: pov ? 0.285 : alvo().distanceTo(k.camera.position) };
+  };
+} });
+const cues = [{ t: 0.45, tipo: 'contato', vol: 0.5, peso: 0.5 }, { t: VIBRA, tipo: 'ding', vol: 0.5 }, { t: CELULAR - 0.08, tipo: 'swoosh_curto', vol: 0.35 }, { t: MORDE, tipo: 'mordida', vol: 0.8 }, { t: MORDE + 0.25, tipo: 'mastigar', vol: 0.4, dur: 0.7 }, { t: FECHA + 0.66, tipo: 'contato', vol: 0.7, peso: 0.8 }];
+montar({ modelos: [{ ...camada, cues }], legenda: { ocultar: [[BOLO, ROSTO], [FIM, 13]] } });
+</script>

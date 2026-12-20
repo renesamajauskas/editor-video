@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Prova: boneco 2D em sala 3D realista. Comparar com hoje.html -->
+<script>window.TELA = { w: 1080, h: 1920 }; window.DADOS = { video: null, audio: null, fps: 30, duracao: 5 };</script>
+<link rel="stylesheet" href="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/base.css">
+<link rel="stylesheet" href="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/estilos/consultorio.css">
+<div id="tela"><div id="papel"></div><canvas id="video"></canvas></div>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/motor.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/legenda.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/modelos.js"></script>
+<script type="importmap">{"imports": {"three": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/three/build/three.module.js",
+  "three/addons/": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/three/examples/jsm/",
+  "postprocessing": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/postprocessing/build/index.js"}}</script>
+<script type="module">
+import { camadaRealista } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/camada-realista.js';
+import { salaDeJantar } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/cenarios-realistas.js';
+import { desenhar, mover } from './comum.js';
+const camada = camadaRealista({ luz: 'quente', montar: async (k) => {
+  const S = await salaDeJantar(k), P = k.cartao({ altura: 1.75, desenhar }), [x, y, z] = S.lugares.frente_esq;
+  P.position.set(x, y, z); k.cena.add(P); for (const d of [-0.09, 0.09]) k.contato(x + d, z);
+  return (t) => { mover(k.camera, t); S.animar(t); return { foco: k.camera.position.distanceTo(P.position.clone().setY(1.2)) }; };
+} });
+montar({ modelos: [camada], legenda: false });
+</script>

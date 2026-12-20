@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Exemplo das peças de interação 3D (motor/interacao3d.js): mão tocando, abrindo a pinça (zoom) e seta do
+     mouse clicando, sobre uma tela de exemplo em 1080x1440. Dados fictícios.
+     Render (da raiz do consultório): node Operacao/marketing/ferramentas/editor-video/editor/motion/render.mjs Operacao/marketing/ferramentas/editor-video/editor/motion/exemplos/interacao-3d/cena.html -->
+<script>
+  window.TELA = { w: 1080, h: 1440 };
+  window.DADOS = { video: null, audio: null, fps: 30, duracao: 9 };
+</script>
+<link rel="stylesheet" href="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/base.css">
+<link rel="stylesheet" href="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/estilos/consultorio.css">
+<style>
+  .cel { position: absolute; left: 290px; top: 170px; width: 500px; height: 1060px; border-radius: 64px; background: var(--tinta);
+         box-shadow: 0 30px 80px rgba(0,0,0,.3); padding: 22px; }
+  .scr { width: 100%; height: 100%; border-radius: 46px; background: var(--papel); padding: 64px 32px 0; overflow: hidden;
+         color: var(--tinta); font-family: var(--fonte-display, 'Archivo'), sans-serif; }
+  .scr h2 { margin: 0 0 26px; font-size: 34px; }
+  .opc { height: 88px; border-radius: 20px; background: var(--cartao); border: 2px solid var(--pontos); margin-bottom: 16px;
+         display: flex; align-items: center; padding: 0 24px; font-size: 25px; }
+  .opc.on { border-color: var(--destaque); background: var(--destaque); color: var(--tinta-destaque); }
+  #foto { height: 330px; margin-top: 12px; border-radius: 24px; transform-origin: 50% 50%;
+          background: repeating-linear-gradient(90deg, rgba(255,255,255,.25) 0 2px, transparent 2px 55px), var(--acento); }
+</style>
+<div id="tela">
+  <div id="papel"></div><canvas id="video"></canvas>
+  <div class="cel"><div class="scr">
+    <h2>Como foi sua semana?</h2>
+    <div class="opc" id="o1">Muito boa</div><div class="opc" id="o2">Boa</div><div class="opc" id="o3">Difícil</div>
+    <div style="overflow:hidden;border-radius:24px"><div id="foto"></div></div>
+  </div></div>
+</div>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/motor.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/legenda.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/modelos.js"></script>
+<script type="importmap">{"imports": {"three": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/three/build/three.module.js",
+  "three/addons/": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import { mao3d, seta3d } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/interacao3d.js';
+const tela = { seek: (t) => {
+  const marcado = t >= 6.8 ? 'o3' : t >= 1.2 ? 'o2' : null;
+  for (const id of ['o1', 'o2', 'o3']) document.getElementById(id).classList.toggle('on', id === marcado);
+  const u = Math.min(1, Math.max(0, (t - 3.05) / 0.7));
+  document.getElementById('foto').style.transform = `scale(${1 + 0.5 * u})`;
+} };
+montar({ legenda: false, modelos: [
+  tela,
+  mao3d({ toques: [{ t: 1.2, x: 540, y: 488 }, { t: 3.0, x: 540, y: 760, pinca: 'abrir' }], ini: 0, fim: 5.2 }),
+  seta3d({ cliques: [{ t: 6.8, x: 600, y: 592 }], ini: 5.3, fim: 9 }),
+] });
+</script>

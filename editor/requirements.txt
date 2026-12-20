@@ -1,0 +1,11 @@
+# Dependências Python do editor (etapas 00 a 11 e editor/motion/musica.py). Testado com Python 3.14.
+#   pip install -r editor/requirements.txt
+# Fora do pip: FFmpeg 7 ou mais novo no PATH; Node.js (cd editor && npm install && npm run chromium);
+# DeepFilterNet em ferramentas/deep-filter.exe (opcional, para o 06; veja 06-tratar-audio.py).
+
+onnx-asr[hub]>=0.12      # 02: transcrição com o Parakeet TDT 0.6B v3 (baixa o modelo do Hugging Face na primeira vez; CC-BY-4.0, NVIDIA)
+onnxruntime>=1.20        # 02: roda o modelo
+numpy>=2.0               # 02, 04, 05 e motion/musica.py
+fonttools>=4.50          # legendas: negrito de fonte variável e conferência de acentos
+opencv-python>=4.10      # 05 e 09-adicionar-legendas: detecção do rosto
+Pillow>=10.0             # folhas-para-julgar: folhas de quadros para os julgadores

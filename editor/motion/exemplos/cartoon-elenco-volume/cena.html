@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Elenco do palito com volume: frente, perfil, costas e de cima; depois andar e pegar -->
+<script>window.TELA = { w: 1080, h: 1920 }; window.DADOS = { video: null, audio: null, fps: 30, duracao: 9 };</script>
+<link rel="stylesheet" href="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/base.css">
+<link rel="stylesheet" href="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/estilos/consultorio.css">
+<div id="tela"><div id="papel"></div><canvas id="video"></canvas></div>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/motor.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/legenda.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/modelos.js"></script>
+<script type="importmap">{"imports": {"three": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/three/build/three.module.js",
+  "three/addons/": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/three/examples/jsm/",
+  "postprocessing": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/postprocessing/build/index.js"}}</script>
+<script type="module">
+import { camadaRealista } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/camada-realista.js';
+import { consultorio } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/cenarios-realistas.js';
+import { palitoVolume, conversar } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/palito-volume.js';
+import { ELENCO } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/palito.js';
+const GENTE = ['paciente', 'profissional', 'amiga', 'amigo', 'churrasqueiro', 'atleta', { ...ELENCO.atleta, roupa: 'kimono', camiseta: '#f4f4f2', bermuda: '#f4f4f2', tenis: null, bone: null }, { ...ELENCO.profissional, roupa: 'camiseta', camiseta: '#2a2d31', bermuda: '#33465c' }];
+const EXPR = ['feliz', 'feliz', 'desejo', 'rindo', 'satisfeito', 'neutro', 'desconfiado', 'surpreso'];
+const camada = camadaRealista({ luz: 'dia', amostras: 16, montar: async (k) => {
+  await consultorio(k, { frente: true });
+  const ps = GENTE.map((pessoa) => palitoVolume(k, { pessoa })), alvo = new k.THREE.Vector3();
+  return (t) => {
+    const de4 = t < 5, fila = Math.floor(t / 0.625) , anda = t >= 5;
+    if (!anda) { const cima = t >= 4 ; k.camera.position.set(0.2, cima ? 4.6 : 1.35, cima ? 2.2 : 4.3); k.camera.fov = 44; alvo.set(0.2, cima ? 0.8 : 0.95, 0.35); }
+    else { k.camera.position.set(0.9, 1.3, 3.4); k.camera.fov = 44; alvo.set(0.1, 0.85, 0); }
+    k.camera.lookAt(alvo); k.camera.updateProjectionMatrix();
+    ps.forEach((p, i) => {
+      if (anda) { p.visivel(i === 2); if (i !== 2) return; const A = { de: [-1.1, 0.2], ate: [0.9, 0.5], ini: 5.3, fim: 8.3 }; p.andar(A, t); p.pose({ t, expr: 'feliz' }); return; }
+      const m = Math.floor(t) >= 4 ? Math.floor((t % 1) * 2) : t < 2 ? 0 : 1, v = i >= 4 ? 1 : 0; p.visivel(v === m); if (v !== m) return;
+      p.emPe({ x: -0.62 + (i % 4) * 0.55, z: 0.35, giro: t >= 4 ? 0 : [0, Math.PI / 2, -0.8, Math.PI][Math.floor((t % 2) * 2)] }); p.pose({ t, expr: EXPR[i], mao: [null, i % 2 ? conversar(p, t) : null] });
+    });
+    return { foco: alvo.distanceTo(k.camera.position), abertura: 0.006 };
+  };
+} });
+montar({ modelos: [camada], legenda: false });
+</script>

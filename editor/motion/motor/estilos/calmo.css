@@ -1,0 +1,7 @@
+/* Estilo calmo: tons quentes e suaves, para assuntos sensíveis ou pessoais. */
+:root {
+  --papel: #F5EFE8; --pontos: rgba(60,40,30,.08); --tinta: #2E2420; --cartao: rgba(255,251,247,.96);
+  --destaque: #F4C7B0; --tinta-destaque: #2E2420; --acento: #B5543C; --alerta: #B5543C;
+  --leg-fundo: rgba(46,36,32,.86); --leg-texto: #FFF8F2; --disp-largura: 82%;
+  --fichas: #B5543C, #7C9A82, #E2A55A, #8C7AA8, #5E8CA8, #C97C8E, #A8956B, #6B8F8A;
+}

@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Cena de motion graphics do vídeo (copiada de editor/motion/modelo-cena.html pelo 09-motion-graphics.py --preparar).
+     O estilo consultorio.css segue Contexto/design.md (troque por vibrante ou calmo se a peça pedir). Acrescente modelos em montar({...}); veja editor/motion/motor/modelos.js.
+     Outro formato (carrossel): defina window.TELA = { w: 1080, h: 1440 } antes do motor.js.
+     Mão e seta do mouse em 3D: veja editor/motion/exemplos/interacao-3d/cena.html.
+     Tempos: em segundos ou [palavra, perto do segundo], conferindo em roteiro.txt. -->
+<link rel="stylesheet" href="../../../editor/motion/motor/base.css">
+<link rel="stylesheet" href="../../../editor/motion/motor/estilos/consultorio.css">
+
+<div id="tela">
+  <div id="papel"></div>
+  <canvas id="video" width="1080" height="1920"></canvas>
+</div>
+
+<script src="dados.js"></script>
+<script src="grade.js"></script>
+<script src="../../../editor/motion/motor/motor.js"></script>
+<script src="../../../editor/motion/motor/gestos.js"></script>
+<!-- Opcional para animações ricas (SplitText, DrawSVG, MorphSVG, MotionPath, Flip): editor/docs/motion/gsap.md
+<script src="../../../editor/motion/motor/gsap-ponte.js"></script> -->
+<script src="../../../editor/motion/motor/legenda.js"></script>
+<script src="../../../editor/motion/motor/modelos.js"></script>
+<script>
+// Temperamento do movimento (sobrio, firme, vivo ou brincalhao): também ajusta o borrão de movimento.
+temperar('firme');
+
+montar({
+  formato: 'reels-organico',   // onde será publicado: 'reels-anuncio', 'stories-organico'... (lista em motor/legenda.js)
+  modelos: [
+    // etiqueta({ ini: 0.3, fim: 4, texto: 'assunto do vídeo', icone: 'livro' }),
+    // carimbo({ t: ['teste', 2.2], texto: 'Teste', sub: 'Nº 001' }),
+    // titulo({ ini: 5.7, fim: 9.1, linhas: [{ texto: 'Inteligência', t: ['inteligência', 6] }, { texto: 'artificial', t: ['artificial', 6.6], tipo: 'serif' }] }),
+    // lista({ ini: 9.1, fim: 25.5, cabecalho: [['não', 10], ['precisa', 10.1]], chamada: [['se', 10.7], ['preocupar', 10.8, 'serif']],
+    //         itens: [{ icone: 'tesoura', palavras: [['cortes', 12.6]], marca: ['consegue', 22.6] }],
+    //         colapso: { t: ['muito', 24.5], antes: 'muito mais', texto: 'fácil', tTexto: ['fácil', 25] } }),
+    // cartao({ ini: 31, fim: 39.3, titulo: 'nenhuma pretensão de', itens: [{ icone: 'dinheiro', texto: 'vender', t: ['vender', 35.2], marca: 'risco' }] }),
+    // contador({ ini: 42.4, fim: 45.4, rotulo: 'a gente já passou dessa', palavra: 'fase', de: 1, para: 2, barra: ['testar', 'usar de verdade'] }),
+    // fichas({ ini: ['tudo', 49], juntar: ['inteligência', 53], fim: ['então', 54.4], fichas: ['texto', 'imagem', 'vídeo'], pilula: 'IA' }),
+    // citacao({ ini: 59.8, fim: 66.6, linhas: [{ texto: 'eu não lembro,', t: ['eu', 60] }, { texto: 'mas o corpo lembra.', t: ['corpo', 61.6] }] }),
+    // fecho({ ini: ['se', 57.8], linhas: [['se', 57.8], ['liga', 58.1], ['no', 58.5]], destaque: ['resultado', 58.7] }),
+  ],
+  legenda: { enfase: [] },     // ex.: enfase: [P('teste', 2.2)], estilo: 'karaoke' (padrão: o do design.md)
+  // silencio: [[12, 18]],     // trechos sem efeito sonoro, conforme o mapa de som aprovado
+  musica: {},                  // ex.: { faixas: [[10, 20, 2]] } sobe a energia da música gerada nesse trecho
+});
+</script>

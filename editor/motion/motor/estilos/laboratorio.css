@@ -1,0 +1,27 @@
+/* Estilo laboratório escuro: azul-noite com grade fina, ciano para energia, laranja para creatina,
+   rosa para músculo. Fontes próprias (Space Grotesk + JetBrains Mono), não só a paleta. */
+@font-face {
+  font-family: 'Space Grotesk'; font-style: normal; font-weight: 300 700;
+  src: url(../../../node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212;
+}
+@font-face {
+  font-family: 'Space Grotesk'; font-style: normal; font-weight: 300 700;
+  src: url(../../../node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+20A0-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+:root {
+  --papel: #0A0F1E; --pontos: rgba(120,160,255,.07); --tinta: #F2F5FA; --cartao: rgba(20,28,52,.92);
+  --destaque: #39D5FF; --tinta-destaque: #06101F; --acento: #FF8A3D; --alerta: #FF4D5E;
+  --leg-fundo: rgba(10,15,30,.9); --leg-texto: #F2F5FA; --disp-largura: 100%;
+  --fichas: #39D5FF, #FF8A3D, #E5566B, #8F7BFF, #F2C14E, #5BE3A8, #F2F5FA, #7D8AA6;
+  --musculo: #E5566B; --actina: #F2C14E; --miosina: #8F7BFF; --cinza: #7D8AA6; --verde: #5BE3A8;
+}
+/* Fundo: grade fina com vinheta (a grade "respira" na batida, como o papel dos outros estilos). */
+#papel { background-color: var(--papel);
+  background-image: linear-gradient(var(--pontos) 1.5px, transparent 1.5px), linear-gradient(90deg, var(--pontos) 1.5px, transparent 1.5px);
+  background-position: center center; }
+#papel::after { content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 42%, rgba(57,213,255,.10), transparent 55%), radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0,0,0,.55)); }
+.lab-t { position: absolute; left: 0; top: 0; font-family: 'Space Grotesk'; font-weight: 700; color: var(--tinta); line-height: 1.02; letter-spacing: -.02em; white-space: nowrap; }
+.lab-m { position: absolute; left: 0; top: 0; font-family: 'JetBrains Mono'; font-weight: 500; color: var(--cinza); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }

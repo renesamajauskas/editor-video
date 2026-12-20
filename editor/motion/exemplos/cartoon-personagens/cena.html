@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Folha 2D do elenco palito (motor/cartoon/palito.js): uma linha por pessoa, colunas = expressão e pose.
+       node editor/motion/render.mjs editor/motion/exemplos/cartoon-personagens/cena.html --quadros 0.3 -->
+<script>
+  window.TELA = { w: 1800, h: 2400 };
+  window.DADOS = { video: null, audio: null, fps: 30, duracao: 1 };
+</script>
+<link rel="stylesheet" href="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/base.css">
+<style>#papel{background:#e9eef2}</style>
+<div id="tela"><div id="papel"></div><canvas id="video"></canvas><canvas id="f" width="1800" height="2400" style="position:absolute;left:0;top:0"></canvas></div>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/motor.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/legenda.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/modelos.js"></script>
+<script type="module">
+import { desenharPalito } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/palito.js';
+const g = document.getElementById('f').getContext('2d');
+import { ELENCO } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/palito.js';
+const LINHAS = [
+  [ELENCO.profissional, [['neutro', 'parado'], ['feliz', 'cintura'], ['desconfiado', 'cintura'], ['surpreso', 'apontando']]],
+  [ELENCO.paciente, [['neutro', 'parado'], ['culpa', 'parado'], ['mastigando', 'comendo', 1.7], ['feliz', 'acenando']]],
+  [ELENCO.amiga, [['neutro', 'cintura'], ['satisfeito', 'parado'], ['rindo', 'barriga'], ['feliz', 'apontando']]],
+];
+const folha = { seek(t) {
+  g.clearRect(0, 0, 1800, 2400);
+  LINHAS.forEach(([pessoa, cols], i) => cols.forEach(([expr, pose, tt], j) => {
+    g.save(); g.translate(j * 450 - 40, 20 + i * 800); g.scale(0.78, 0.78);
+    desenharPalito(g, { pessoa, expr, pose, t: tt ?? 0.5 + t, inclinar: pose === 'cintura' ? -3 : 0 });
+    g.restore();
+  }));
+} };
+montar({ modelos: [folha], legenda: false });
+</script>

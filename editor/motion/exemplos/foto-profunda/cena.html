@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Foto parada com profundidade, em slide de carrossel (1080x1440). Três trechos: aproximar chegando em 2 s, afastar e lado.
+     Antes: ponha nesta pasta uma foto sua com frente e fundo, com o nome foto.jpg, e gere o mapa (da pasta editor-video):
+       node editor/motion/profundidade/gerar.mjs editor/motion/exemplos/foto-profunda/foto.jpg
+     Depois:
+       node editor/motion/render.mjs editor/motion/exemplos/foto-profunda/cena.html --previa -->
+<script>
+  window.TELA = { w: 1080, h: 1440 };
+  window.DADOS = { video: null, audio: null, fps: 30, duracao: 12 };
+</script>
+<link rel="stylesheet" href="../../motor/base.css">
+<link rel="stylesheet" href="../../motor/estilos/consultorio.css">
+<div id="tela">
+  <div id="papel"></div>
+  <canvas id="video"></canvas>
+</div>
+<script src="../../motor/motor.js"></script>
+<script src="../../motor/legenda.js"></script>
+<script src="../../motor/modelos.js"></script>
+<script src="../../motor/foto-profunda.js"></script>
+<script>
+montar({
+  modelos: [
+    fotoProfunda({ ini: 0, fim: 4, foto: 'foto.jpg', movimento: 'aproximar', alvo: [0.45, 0.35], corte: [0.65, 0.5], chega: 2 }),
+    fotoProfunda({ ini: 4, fim: 8, foto: 'foto.jpg', movimento: 'afastar', alvo: [0.6, 0.3], corte: [0.75, 0.5] }),
+    fotoProfunda({ ini: 8, fim: 12, foto: 'foto.jpg', movimento: 'lado', alvo: [0.6, 0.3], corte: [0.75, 0.5] }),
+  ],
+  legenda: false,
+});
+</script>

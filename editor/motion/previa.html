@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prévia da cena — Consultório OS</title>
+<!-- Player da prévia ao vivo (previa.mjs, chamado por render.mjs --previa). A cena roda num iframe e é
+     pintada com window.seek(t) a cada quadro da tela; o vídeo base vem de um <video> tocando de verdade
+     (window.fonteVideo do motor.js) e o relógio é o próprio áudio, para a fala e a animação andarem juntas. -->
+<style>
+  :root { --fundo: #0b0d0f; --barra: #14171a; --linha: #262a2e; --texto: #e7e9eb; --suave: #9aa1a8; --destaque: #43c07a; --perigo: #ef4f4f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto); font: 14px/1.4 system-ui, 'Segoe UI', sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  button { font: inherit; color: inherit; }
+  svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--linha); background: var(--barra); }
+  header strong { white-space: nowrap; }
+  header .nome { font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace; font-size: 12px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header .estado { margin-left: auto; font-size: 12px; color: var(--suave); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  header .estado::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--suave); }
+  header .estado.ok::before { background: var(--destaque); }
+
+  main { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 16px; position: relative; }
+  #moldura { position: relative; box-shadow: 0 0 0 1px var(--linha), 0 20px 60px rgba(0, 0, 0, .5); background: #000; }
+  #palco { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; }
+  #palco iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #000; }
+  #clique { position: absolute; inset: 0; cursor: pointer; }
+  #grade { position: absolute; inset: 0; pointer-events: none; display: none; }
+  #grade.ligada { display: block; }
+  .faixa { position: absolute; background: rgba(239, 79, 79, .28); outline: 2px dashed rgba(255, 120, 120, .9); outline-offset: -2px; }
+  .faixa span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 92%; text-align: center; font: 700 30px/1.2 system-ui, sans-serif; color: #fff;
+                background: rgba(0, 0, 0, .7); padding: 8px 16px; border-radius: 10px; }
+  .faixa.vertical span { writing-mode: vertical-rl; transform: translate(-50%, -50%) rotate(180deg); font-size: 22px; padding: 12px 6px; }
+  .livre { position: absolute; outline: 3px solid rgba(67, 192, 122, .95); outline-offset: -3px; }
+  .livre span { position: absolute; left: 12px; top: 12px; font: 700 24px/1 system-ui, sans-serif; color: #0b0d0f; background: var(--destaque); padding: 8px 12px; border-radius: 8px; }
+  .corte-grade { position: absolute; left: 0; right: 0; border-top: 3px dashed rgba(112, 179, 247, .92); }
+  .corte-grade span { position: absolute; right: 16px; top: -28px; font: 700 18px/1 ui-monospace, Consolas, monospace; color: #70B3F7; background: rgba(8, 12, 15, .86); padding: 4px 10px; border-radius: 6px; }
+  #grade-fala { position: absolute; inset: 0; pointer-events: none; display: none; }
+  #grade-fala.ligada { display: block; }
+  .gf-bloco { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; font: 800 22px/1.2 ui-monospace, Consolas, monospace; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, .95); border-radius: 14px; }
+  .gf-slot { border: 5px dashed #3DDC84; background: rgba(67, 192, 122, .12); }
+  .gf-olhos { background: rgba(67, 192, 122, .42); border: 2px solid #3DDC84; }
+  .gf-legenda { background: rgba(240, 166, 70, .46); border: 2px solid #F0A646; }
+
+  #aviso { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); background: var(--barra); border: 1px solid var(--linha); padding: 8px 14px; border-radius: 999px;
+           font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
+  #aviso.visivel { opacity: 1; }
+  #erro { display: none; position: absolute; left: 16px; right: 16px; bottom: 16px; background: #2a1414; border: 1px solid var(--perigo); color: #ffd6d6; padding: 10px 14px;
+          border-radius: 10px; font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; max-height: 40%; overflow: auto; }
+  #erro.visivel { display: block; }
+
+  footer { background: var(--barra); border-top: 1px solid var(--linha); padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .regua { position: relative; padding-top: 6px; }
+  .regua input { width: 100%; margin: 0; accent-color: var(--destaque); height: 22px; cursor: pointer; }
+  .marcas { position: relative; height: 16px; font: 11px/1 ui-monospace, Consolas, monospace; color: var(--suave); margin: 0 8px; }
+  .marcas span { position: absolute; top: 2px; transform: translateX(-50%); }
+  .marcas span::before { content: ''; position: absolute; left: 50%; top: -6px; width: 1px; height: 4px; background: var(--linha); }
+  .cues { position: absolute; left: 8px; right: 8px; top: 0; height: 6px; pointer-events: none; }
+  .cues i { position: absolute; top: 0; width: 2px; height: 6px; background: var(--destaque); opacity: .7; border-radius: 1px; }
+  .controles { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .bt { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--linha); background: #1b1f23; cursor: pointer; }
+  .bt:hover { border-color: #3a4046; }
+  .bt[aria-pressed="true"] { border-color: var(--destaque); color: var(--destaque); background: rgba(67, 192, 122, .1); }
+  .bt:disabled { opacity: .4; cursor: not-allowed; }
+  .bt.redondo { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; background: var(--destaque); border-color: var(--destaque); color: #0b0d0f; }
+  .bt.icone { width: 34px; padding: 0; justify-content: center; }
+  .grupo { display: inline-flex; gap: 4px; }
+  .tempo { font: 13px/1 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; color: var(--texto); min-width: 260px; }
+  .tempo small { color: var(--suave); font-size: 12px; }
+  .espaco { flex: 1; }
+  .dica { font-size: 12px; color: var(--suave); }
+  #midia { position: fixed; left: -20px; top: 0; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+</style>
+
+<header>
+  <svg class="i" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 8 6 4-6 4Z"/></svg>
+  <strong>Prévia ao vivo</strong>
+  <span class="nome" id="nome">carregando...</span>
+  <span class="estado" id="estado">conectando</span>
+</header>
+
+<main id="area">
+  <div id="moldura">
+    <div id="palco">
+      <iframe id="cena" title="Cena"></iframe>
+      <div id="grade"></div>
+      <div id="grade-fala"></div>
+      <div id="clique" title="Clique para tocar ou pausar"></div>
+    </div>
+  </div>
+  <div id="aviso"></div>
+  <div id="erro"></div>
+</main>
+
+<footer>
+  <div class="regua">
+    <div class="cues" id="cues"></div>
+    <input type="range" id="barra" min="0" max="1" step="0.001" value="0" aria-label="Tempo da cena">
+    <div class="marcas" id="marcas"></div>
+  </div>
+  <div class="controles">
+    <button class="bt icone" id="inicio" title="Voltar ao início (Home)"><svg class="i" viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg></button>
+    <button class="bt icone" id="voltar" title="Quadro anterior (seta esquerda; com Shift, 1 s)"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button class="bt redondo" id="tocar" title="Tocar ou pausar (Espaço)">
+      <svg class="i" id="ic-tocar" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3" fill="currentColor"/></svg>
+      <svg class="i" id="ic-pausar" viewBox="0 0 24 24" style="display:none"><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/></svg>
+    </button>
+    <button class="bt icone" id="avancar" title="Próximo quadro (seta direita; com Shift, 1 s)"><svg class="i" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+    <span class="tempo" id="tempo">0,00 s / 0,00 s <small>quadro 0 / 0</small></span>
+    <span class="grupo" role="group" aria-label="Velocidade">
+      <button class="bt" data-vel="0.5" aria-pressed="false">0,5x</button>
+      <button class="bt" data-vel="1" aria-pressed="true">1x</button>
+    </span>
+    <span class="espaco"></span>
+    <button class="bt" id="bt-grade" aria-pressed="false" title="Grade da área segura (G)">
+      <svg class="i" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M5 7h14M5 16h14"/></svg>Área segura
+    </button>
+    <button class="bt" id="bt-fala" aria-pressed="false" title="Anatomia de fala em tela cheia: olhos, legenda e slots de cards (F)">
+      <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>Modo fala
+    </button>
+    <button class="bt" id="bt-som" aria-pressed="true" title="Som da cena: voz, efeitos sonoros (M)">
+      <svg class="i" id="ic-som" viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>
+      <svg class="i" id="ic-mudo" viewBox="0 0 24 24" style="display:none"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>
+      <span id="som-rotulo">Som</span>
+    </button>
+    <button class="bt" id="bt-recarregar" title="Recarregar a cena (R). Salvar o arquivo também recarrega sozinho.">
+      <svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Recarregar
+    </button>
+  </div>
+</footer>
+<div id="midia"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+const fmt = (x, c = 2) => x.toFixed(c).replace('.', ',');
+
+let info, w, TELA, DADOS, fps = 30, dur = 1, CUES = [];
+let t = 0, tocando = false, vel = 1, gradeLigada = false, falaLigada = false, somLigado = true;
+let videoEl = null, audioEl = null, sfxEl = null, mestre = null, raf = 0, ficha = 0;
+let relogio = { t0: 0, p0: 0 };
+
+// ---------------------------------------------------------------------------------------------
+// Carregar a cena
+// ---------------------------------------------------------------------------------------------
+
+async function iniciar() {
+  info = await (await fetch('/__previa')).json();
+  $('#nome').textContent = info.nome;
+  await carregar(0, false);
+  const eventos = new EventSource('/__eventos');
+  eventos.onopen = () => { $('#estado').textContent = 'recarga automática ligada'; $('#estado').classList.add('ok'); };
+  eventos.onerror = () => { $('#estado').textContent = 'servidor desligado'; $('#estado').classList.remove('ok'); };
+  eventos.addEventListener('recarregar', (e) => recarregar(JSON.parse(e.data)));
+}
+
+async function carregar(tInicial, tocarDepois) {
+  pararLaco(); limparMidia(); esconderErro();
+  const iframe = $('#cena');
+  await new Promise((ok) => { iframe.onload = ok; iframe.src = info.cena + '?previa=' + Date.now(); });
+  w = iframe.contentWindow;
+  w.addEventListener('error', (e) => mostrarErro(e.message + (e.filename ? `\n${e.filename}:${e.lineno}` : '')));
+  w.addEventListener('unhandledrejection', (e) => mostrarErro(String(e.reason?.message ?? e.reason)));
+  const limite = performance.now() + 20000;
+  while (typeof w.seek !== 'function' && performance.now() < limite) await esperar(50);
+  if (typeof w.seek !== 'function') { mostrarErro('A cena não publicou window.seek (o montar() não rodou). Veja o console da cena.'); return; }
+  await w.document.fonts.ready;
+  for (let p = null; p !== w.PRONTO;) { p = w.PRONTO; try { await p; } catch (e) { mostrarErro(String(e?.message ?? e)); } }   // PRONTO pode crescer enquanto espera
+  TELA = w.TELA ?? { w: 1080, h: 1920 };
+  DADOS = w.DADOS ?? {};
+  fps = DADOS.fps ?? 30;
+  dur = DADOS.duracao ?? 10;
+  CUES = w.CUES ?? [];
+  ajustarTamanho(); montarRegua(); montarGrade();
+  await prepararMidia();
+  await irPara(Math.min(tInicial, dur));
+  if (tocarDepois) tocar();
+}
+
+async function recarregar(arquivo) {
+  const voltar = tocando;
+  await carregar(t, voltar);
+  avisar(arquivo ? `Recarregado: ${arquivo}` : 'Cena recarregada');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vídeo base, áudio e efeitos sonoros
+// ---------------------------------------------------------------------------------------------
+
+const absoluto = (p) => /^[a-zA-Z]:[\\/]/.test(p) || p.startsWith('\\\\');
+function urlMidia(p) {
+  if (absoluto(p)) return '/__midia?c=' + encodeURIComponent(p);
+  return new URL(p, location.origin + info.cena).href;
+}
+const mesmoArquivo = (a, b) => a && b && a.replace(/\\/g, '/').toLowerCase() === b.replace(/\\/g, '/').toLowerCase();
+
+function esperarEvento(el, ok, falha = 'error', ms = 15000) {
+  return new Promise((res, rej) => {
+    const fim = (f) => (e) => { el.removeEventListener(ok, a); el.removeEventListener(falha, b); clearTimeout(c); f(e); };
+    const a = fim(res), b = fim(() => rej(new Error('não abriu: ' + decodeURIComponent(el.src)))), c = setTimeout(a, ms);
+    el.addEventListener(ok, a); el.addEventListener(falha, b);
+  });
+}
+
+async function prepararMidia() {
+  const mesmo = mesmoArquivo(DADOS.video, DADOS.audio);
+  try {
+    if (DADOS.video) {
+      videoEl = document.createElement('video');
+      videoEl.preload = 'auto'; videoEl.playsInline = true; videoEl.muted = !mesmo;
+      videoEl.src = urlMidia(DADOS.video);
+      $('#midia').appendChild(videoEl);
+      await esperarEvento(videoEl, 'loadeddata');
+      if (typeof w.fonteVideo === 'function') w.fonteVideo(videoEl);
+      else mostrarErro('Esta cena usa um motor.js sem window.fonteVideo: o vídeo base não aparece na prévia.');
+    }
+    if (DADOS.audio && !mesmo) {
+      audioEl = new Audio(urlMidia(DADOS.audio));
+      audioEl.preload = 'auto';
+      await esperarEvento(audioEl, 'canplay');
+    }
+  } catch (e) { mostrarErro(e.message); }
+  mestre = DADOS.audio ? (mesmo ? videoEl : audioEl) : videoEl;
+  if (CUES.length) {
+    try {
+      const r = await fetch('/__sfx', { method: 'POST', body: JSON.stringify({ cues: CUES, duracao: dur }) });
+      if (r.ok) { sfxEl = new Audio(URL.createObjectURL(await r.blob())); sfxEl.preload = 'auto'; }
+    } catch (e) { mostrarErro('Efeitos sonoros: ' + e.message); }
+  }
+  aplicarSom();
+}
+
+function limparMidia() {
+  if (sfxEl?.src?.startsWith('blob:')) URL.revokeObjectURL(sfxEl.src);
+  for (const m of todas()) { m.pause(); m.removeAttribute('src'); m.load(); m.remove(); }
+  videoEl = audioEl = sfxEl = mestre = null;
+}
+const todas = () => [videoEl, audioEl, sfxEl].filter(Boolean);
+const temSom = () => !!(DADOS?.audio || CUES.length);
+
+function aplicarSom() {
+  const mesmo = mesmoArquivo(DADOS.video, DADOS.audio);
+  if (videoEl) videoEl.muted = !(mesmo && somLigado);
+  if (audioEl) audioEl.muted = !somLigado;
+  if (sfxEl) sfxEl.muted = !somLigado;
+  const bt = $('#bt-som');
+  bt.disabled = !temSom();
+  bt.title = temSom() ? 'Som da cena: voz e efeitos sonoros (M)' : 'Esta cena não tem som';
+  bt.setAttribute('aria-pressed', String(somLigado && temSom()));
+  $('#ic-som').style.display = somLigado ? '' : 'none';
+  $('#ic-mudo').style.display = somLigado ? 'none' : '';
+}
+
+// ---------------------------------------------------------------------------------------------
+// Relógio, tocar, pausar e pular no tempo
+// ---------------------------------------------------------------------------------------------
+
+// Tocando, o relógio é o áudio (ou o vídeo): a cena segue o que se ouve. Sem mídia, o relógio do navegador.
+function tempoAgora() {
+  if (mestre && !mestre.paused && !mestre.ended && mestre.readyState >= 2) return mestre.currentTime;
+  return relogio.t0 + (performance.now() - relogio.p0) / 1000 * vel;
+}
+
+function pintar(x) {
+  t = x;
+  try { w.seek(x); } catch (e) { mostrarErro(`seek(${fmt(x)}) falhou: ${e.message}`); }
+  atualizarTempo();
+}
+
+function laco() {
+  if (!tocando) return;
+  let agora = tempoAgora();
+  if (agora >= dur) { pintar(dur); pausar(); return; }
+  pintar(agora);
+  for (const m of todas()) {
+    if (m === mestre || agora > (m.duration || Infinity)) continue;
+    if (Math.abs(m.currentTime - agora) > 0.12) m.currentTime = agora;   // segue o relógio
+  }
+  raf = requestAnimationFrame(laco);
+}
+function pararLaco() { tocando = false; cancelAnimationFrame(raf); for (const m of todas()) m.pause(); atualizarBotao(); }
+
+function tocar() {
+  if (tocando || !w) return;
+  if (t >= dur - 0.5 / fps) t = 0;
+  relogio = { t0: t, p0: performance.now() };
+  for (const m of todas()) {
+    m.playbackRate = vel;
+    if (t < (m.duration || Infinity)) { m.currentTime = t; m.play().catch(() => {}); }
+  }
+  tocando = true; atualizarBotao();
+  raf = requestAnimationFrame(laco);
+}
+async function pausar() {
+  if (!tocando) return;
+  const agora = Math.min(tempoAgora(), dur);
+  pararLaco();
+  await irPara(agora);
+}
+const alternar = () => (tocando ? pausar() : tocar());
+
+// Pula para x e pinta o quadro exato (espera o vídeo chegar no quadro antes de pintar).
+async function irPara(x) {
+  if (!w) return;
+  x = Math.max(0, Math.min(dur, x));
+  const minha = ++ficha;
+  t = x; atualizarTempo();
+  for (const m of todas()) if (m !== videoEl && x < (m.duration || Infinity)) m.currentTime = x;
+  if (videoEl && videoEl.readyState >= 1) {
+    const alvo = Math.min(x, (videoEl.duration || x) - 0.001);
+    if (Math.abs(videoEl.currentTime - alvo) > 0.001 || videoEl.readyState < 2) {
+      const pronto = esperarEvento(videoEl, 'seeked', 'error', 3000).catch(() => {});
+      videoEl.currentTime = alvo;
+      await pronto;
+    }
+    if (minha !== ficha) return;   // outro pulo chegou depois: ele pinta
+  }
+  pintar(x);
+}
+
+const passoQuadro = (n) => { pararLaco(); irPara((Math.round(t * fps) + n) / fps); };
+const passoSegundo = (n) => { pararLaco(); irPara(t + n); };
+
+function mudarVelocidade(v) {
+  if (tocando) relogio = { t0: tempoAgora(), p0: performance.now() };
+  vel = v;
+  for (const m of todas()) m.playbackRate = v;
+  for (const b of document.querySelectorAll('[data-vel]')) b.setAttribute('aria-pressed', String(Number(b.dataset.vel) === v));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tela: tamanho, régua, grade da área segura, avisos
+// ---------------------------------------------------------------------------------------------
+
+function ajustarTamanho() {
+  if (!TELA) return;
+  const area = $('#area').getBoundingClientRect();
+  const s = Math.min((area.width - 32) / TELA.w, (area.height - 32) / TELA.h);
+  Object.assign($('#palco').style, { width: TELA.w + 'px', height: TELA.h + 'px', transform: `scale(${s})` });
+  Object.assign($('#moldura').style, { width: TELA.w * s + 'px', height: TELA.h * s + 'px' });
+}
+
+function montarRegua() {
+  const barra = $('#barra');
+  barra.max = dur; barra.step = 1 / fps;
+  const passo = dur > 40 ? 5 : dur > 15 ? 2 : 1;
+  const marcas = [];
+  for (let s = 0; s <= dur + 1e-6; s += passo) marcas.push(`<span style="left:${(s / dur) * 100}%">${s}s</span>`);
+  $('#marcas').innerHTML = marcas.join('');
+  $('#cues').innerHTML = CUES.filter((c) => c.t <= dur).map((c) => `<i style="left:${(c.t / dur) * 100}%" title="${c.tipo} em ${fmt(c.t)} s"></i>`).join('');
+}
+
+function atualizarTempo() {
+  $('#barra').value = t;
+  $('#tempo').innerHTML = `${fmt(t)} s / ${fmt(dur)} s <small>quadro ${Math.round(t * fps)} / ${Math.round(dur * fps)}</small>`;
+}
+function atualizarBotao() {
+  $('#ic-tocar').style.display = tocando ? 'none' : '';
+  $('#ic-pausar').style.display = tocando ? '' : 'none';
+}
+
+// Faixas que a interface cobre: tabela ZONAS do legenda.js (a mesma do QA do render.mjs --quadros).
+function formatoDaTela() {
+  const padrao = TELA.w === 1080 && TELA.h === 1920 ? 'reels-organico'
+    : TELA.w === 1080 && TELA.h === 1440 ? 'carrossel-3x4'
+    : TELA.w === 1080 && TELA.h === 1350 ? 'carrossel-4x5' : null;
+  const f = DADOS.formato ?? padrao;
+  return f && info.zonas[f] ? { formato: f, ...info.zonas[f] } : null;
+}
+function montarGrade() {
+  const z = formatoDaTela(), bt = $('#bt-grade'), g = $('#grade');
+  bt.disabled = !z;
+  bt.title = z ? `Grade da área segura de ${z.formato} (G)` : `Sem área segura para ${TELA.w}x${TELA.h}: defina DADOS.formato (ex.: 'carrossel-3x4')`;
+  if (!z) { g.innerHTML = ''; ligarGrade(false); return; }
+  const W = TELA.w, H = TELA.h;
+  const topo = Math.round(H * z.topo), base = Math.round(H * z.base);
+  const esqFrac = z.esq ?? z.lados ?? 0.06, dirFrac = z.dir ?? z.lados ?? 0.06;
+  const esq = Math.round(W * esqFrac), dir = Math.round(W * dirFrac);
+  const ehReels = z.formato.startsWith('reels');
+  const pct = (x) => Math.round(x * 100) + '%';
+  const faixa = (x, y, w, h, texto, vertical = false) => (w > 0 && h > 0
+    ? `<div class="faixa${vertical ? ' vertical' : ''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><span>${texto}</span></div>` : '');
+  const corteGrade = z.grade3x4
+    ? `<div class="corte-grade" style="top:${Math.round(H * z.grade3x4)}px"><span>Corte grade 3:4 (${Math.round(H * z.grade3x4)}px)</span></div>`
+      + `<div class="corte-grade" style="bottom:${Math.round(H * z.grade3x4)}px"><span>Corte grade 3:4 (${Math.round(H * z.grade3x4)}px)</span></div>`
+    : '';
+  g.innerHTML = faixa(0, 0, W, topo, ehReels ? `Topo ${pct(z.topo)} (${topo}px): cabeçalho do Instagram` : `Margem topo ${topo}px`)
+    + faixa(0, H - base, W, base, ehReels ? `Base ${pct(z.base)} (${base}px): perfil, legenda e botões` : `Reserva base ${base}px (@ e paginação)`)
+    + faixa(0, topo, esq, H - topo - base, `Esq ${pct(esqFrac)} (${esq}px)`, true)
+    + faixa(W - dir, topo, dir, H - topo - base, ehReels ? `Botões IG ${pct(dirFrac)} (${dir}px)` : `Dir ${pct(dirFrac)} (${dir}px)`, true)
+    + `<div class="livre" style="left:${esq}px;top:${topo}px;width:${W - esq - dir}px;height:${H - topo - base}px"><span>Área segura (${z.formato}: ${W - esq - dir}x${H - topo - base}px)</span></div>`
+    + corteGrade;
+  ligarGrade(gradeLigada);
+  montarGradeFala(z);
+}
+function montarGradeFala(z) {
+  const bt = $('#bt-fala'), gf = $('#grade-fala');
+  const ehVertical = TELA && TELA.h > TELA.w;
+  bt.disabled = !ehVertical;
+  if (!ehVertical) { gf.innerHTML = ''; ligarFala(false); return; }
+  const W = TELA.w, H = TELA.h, x = Math.round(W * 0.13), w = Math.round(W * 0.74);
+  const ehAnuncio = String(z?.formato || '').includes('anuncio');
+  const ehAviso = String(z?.formato || '').includes('aviso');
+  const bloco = (y0f, y1f, cls, rotulo) => `<div class="gf-bloco ${cls}" style="left:${x}px;top:${Math.round(H * y0f)}px;width:${w}px;height:${Math.round(H * (y1f - y0f))}px">${rotulo}</div>`;
+  if (ehAnuncio) {
+    const y1Base = ehAviso ? 0.60 : 0.65;
+    gf.innerHTML = bloco(0.14, 0.24, 'gf-slot', 'SLOT TOPO · CARDS / PRINTS (14% a 24%)')
+      + bloco(0.31, 0.36, 'gf-olhos', `LINHA DOS OLHOS (33,5% · ${Math.round(H * 0.335)}px)`)
+      + bloco(0.44, 0.50, 'gf-legenda', `LEGENDAS · y: "fala" (47% · ${Math.round(H * 0.47)}px)`)
+      + bloco(0.52, y1Base, 'gf-slot', `SLOT BASE ANÚNCIO (52% a ${Math.round(y1Base * 100)}%)`);
+  } else {
+    gf.innerHTML = bloco(0.13, 0.23, 'gf-slot', 'SLOT TOPO · CARDS / PRINTS (13% a 23%)')
+      + bloco(0.31, 0.36, 'gf-olhos', `LINHA DOS OLHOS (33,5% · ${Math.round(H * 0.335)}px)`)
+      + bloco(0.49, 0.55, 'gf-legenda', `LEGENDAS · y: "fala" (52% · ${Math.round(H * 0.52)}px)`)
+      + bloco(0.58, 0.76, 'gf-slot', 'SLOT BASE ORGÂNICO (58% a 76%)');
+  }
+  ligarFala(falaLigada);
+}
+function ligarFala(sim) {
+  falaLigada = sim && !$('#bt-fala').disabled;
+  $('#grade-fala').classList.toggle('ligada', falaLigada);
+  $('#bt-fala').setAttribute('aria-pressed', String(falaLigada));
+}
+function ligarGrade(sim) {
+  gradeLigada = sim && !$('#bt-grade').disabled;
+  $('#grade').classList.toggle('ligada', gradeLigada);
+  $('#bt-grade').setAttribute('aria-pressed', String(gradeLigada));
+}
+
+let avisoTimer = 0;
+function avisar(texto) {
+  const a = $('#aviso'); a.textContent = texto; a.classList.add('visivel');
+  clearTimeout(avisoTimer); avisoTimer = setTimeout(() => a.classList.remove('visivel'), 2200);
+}
+function mostrarErro(texto) { const e = $('#erro'); e.textContent = (e.classList.contains('visivel') ? e.textContent + '\n' : '') + texto; e.classList.add('visivel'); }
+function esconderErro() { const e = $('#erro'); e.textContent = ''; e.classList.remove('visivel'); }
+
+// ---------------------------------------------------------------------------------------------
+// Controles e atalhos
+// ---------------------------------------------------------------------------------------------
+
+$('#tocar').onclick = alternar;
+$('#clique').onclick = alternar;
+$('#inicio').onclick = () => { pararLaco(); irPara(0); };
+$('#voltar').onclick = (e) => (e.shiftKey ? passoSegundo(-1) : passoQuadro(-1));
+$('#avancar').onclick = (e) => (e.shiftKey ? passoSegundo(1) : passoQuadro(1));
+for (const b of document.querySelectorAll('[data-vel]')) b.onclick = () => mudarVelocidade(Number(b.dataset.vel));
+$('#bt-grade').onclick = () => ligarGrade(!gradeLigada);
+$('#bt-fala').onclick = () => ligarFala(!falaLigada);
+$('#bt-som').onclick = () => { somLigado = !somLigado; aplicarSom(); };
+$('#bt-recarregar').onclick = () => recarregar(null);
+
+// Barra de tempo: arrastar pausa e pinta ao vivo; ao soltar, volta a tocar se estava tocando.
+const barra = $('#barra');
+let tocavaAntes = false;
+barra.addEventListener('pointerdown', () => { tocavaAntes = tocando; pararLaco(); });
+barra.addEventListener('input', () => irPara(Number(barra.value)));
+barra.addEventListener('change', () => { if (tocavaAntes) { tocavaAntes = false; tocar(); } });
+barra.addEventListener('keydown', (e) => e.preventDefault());
+
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (k === ' ' || k === 'k' || k === 'K') { e.preventDefault(); alternar(); }
+  else if (k === 'ArrowLeft') { e.preventDefault(); e.shiftKey ? passoSegundo(-1) : passoQuadro(-1); }
+  else if (k === 'ArrowRight') { e.preventDefault(); e.shiftKey ? passoSegundo(1) : passoQuadro(1); }
+  else if (k === 'Home') { e.preventDefault(); pararLaco(); irPara(0); }
+  else if (k === 'End') { e.preventDefault(); pararLaco(); irPara(dur); }
+  else if (k === 'g' || k === 'G') ligarGrade(!gradeLigada);
+  else if (k === 'f' || k === 'F') ligarFala(!falaLigada);
+  else if (k === 'm' || k === 'M') { if (temSom()) { somLigado = !somLigado; aplicarSom(); } }
+  else if (k === 'r' || k === 'R') recarregar(null);
+});
+addEventListener('resize', ajustarTamanho);
+
+iniciar().catch((e) => mostrarErro(e.message));
+</script>
+</html>

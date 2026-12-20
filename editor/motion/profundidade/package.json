@@ -1,0 +1,10 @@
+{
+  "name": "profundidade",
+  "version": "1.0.0",
+  "description": "Gera o mapa de profundidade de uma foto para a peça fotoProfunda do motor. Separado do motor porque só é instalado por quem usa.",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@huggingface/transformers": "^3.0.0"
+  }
+}

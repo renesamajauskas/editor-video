@@ -1,0 +1,25 @@
+{
+  "name": "editor-video",
+  "version": "1.0.0",
+  "description": "Dependências Node do editor: render das cenas de motion graphics (Playwright), 3D (Three.js e postprocessing), animações ricas (GSAP) e fontes.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "chromium": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource-variable/hanken-grotesk": "^5.2.0",
+    "@fontsource-variable/inter": "^5.2.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/montserrat": "^5.2.0",
+    "@fontsource-variable/plus-jakarta-sans": "^5.2.0",
+    "@fontsource-variable/roboto": "^5.2.0",
+    "@fontsource-variable/space-grotesk": "^5.3.0",
+    "@fontsource/instrument-serif": "^5.3.0",
+    "gsap": "^3.15.1",
+    "playwright": "^1.64.1",
+    "postprocessing": "^6.39.6",
+    "three": "^0.186.1"
+  }
+}

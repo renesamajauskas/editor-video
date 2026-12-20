@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Vitrine do kit de cenários (motor/cartoon/cenarios.js). Um cenário por render: cena.html?c=cozinha
+       node editor/motion/render.mjs "editor/motion/exemplos/cartoon-cenarios/cena.html?c=cozinha" --quadros 1 -->
+<script>
+  window.TELA = { w: 1080, h: 1920 };
+  window.DADOS = { video: null, audio: null, fps: 30, duracao: 4 };
+</script>
+<link rel="stylesheet" href="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/base.css">
+<div id="tela"><div id="papel"></div><canvas id="video"></canvas></div>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/motor.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/legenda.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/modelos.js"></script>
+<script type="importmap">{ "imports": { "three": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/three/build/three.module.js", "postprocessing": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/postprocessing/build/index.js" } }</script>
+<script type="module">
+import { camadaCartoon, cameraPorChaves } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/camada.js';
+import * as K from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/cenarios.js';
+import { desenharPalito, sentarPalito } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/palito.js';
+const C = new URLSearchParams(location.search).get('c') ?? 'cozinha';
+const cena3d = camadaCartoon({ luz: 'day', solAz: 150, montar: (ctx) => {
+  const S = K[C](ctx), lug = Object.values(S.lugares)[0], olh = S.olhares.geral ?? Object.values(S.olhares)[0];
+  const lugarSentado = new URLSearchParams(location.search).get('sentado') ?? (S.pose === 'sentado' ? Object.keys(S.assentos)[0] : null);
+  if (lugarSentado) sentarPalito(ctx, { ...S.assentos[lugarSentado], desenhar: (g, t, extra) => desenharPalito(g, { pessoa: 'paciente', expr: 'feliz', t, ...extra }) });
+  else { const P = ctx.cartao({ altura: 1.8, desenhar: (g, t) => desenharPalito(g, { pessoa: 'paciente', expr: 'feliz', pose: S.pose ?? 'cintura', t }) });
+  P.position.set(...lug); ctx.cena.add(P); }
+  const a = S.assentos?.[lugarSentado], c = a && S.pose !== 'sentado' ? { pos: [a.x - 0.5, 1.2, a.borda + 2.6], olhar: [a.x, 0.75, a.borda], fov: 40 } : S.camera, frente = [c.pos[0] - c.olhar[0], c.pos[1] - c.olhar[1], c.pos[2] - c.olhar[2]];
+  const cam = cameraPorChaves([                         // aproximação lenta a partir da câmera sugerida
+    { t: 0, pos: c.pos.map((v, i) => v + frente[i] * 0.08), olhar: c.olhar, fov: c.fov },
+    { t: 4, pos: c.pos.map((v, i) => v - frente[i] * 0.04), olhar: c.olhar, fov: c.fov - 1 },
+  ]);
+  return (t) => { cam(ctx.camera, t); S.animar(t); return { foco: 4.5, cInf: 0 }; };
+} });
+montar({ modelos: [cena3d], legenda: false });
+</script>

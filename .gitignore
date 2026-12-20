@@ -1,0 +1,41 @@
+# Vídeos: gigantes e pessoais. Do repositório só entra o trabalho criativo de cada um
+# (a cena de motion graphics e o briefing); o resto é gerado pelas etapas ou é a gravação original.
+/videos/*
+!/videos/*/
+/videos/*/*
+!/videos/*/motion/
+/videos/*/motion/*
+!/videos/*/motion/cena.html
+!/videos/*/motion/briefing.md
+
+# Dependências instaladas (recriadas com npm install / pip install -r editor/requirements.txt)
+node_modules/
+__pycache__/
+*.pyc
+
+# Programas de terceiros: baixados na instalação (veja editor/requirements.txt e 06-tratar-audio.py)
+/ferramentas/*
+!/ferramentas/.gitkeep
+
+# Efeitos sonoros com licença que proíbe redistribuir os arquivos soltos (ficam só nesta máquina;
+# veja assets/sound-effects/LEIAME.md)
+/assets/sound-effects/mixkit/
+/assets/sound-effects/pixabay/
+
+# Efeitos sintetizados: gerados por `node editor/motion/sfx.mjs --exportar` (o catalogo.md fica)
+/assets/sound-effects/codigo/*.wav
+
+# Sistema
+desktop.ini
+Thumbs.db
+.DS_Store
+*.zip
+
+# Registro da última verificação do ambiente (editor/verificar.py)
+/editor/.ambiente.json
+
+# Vídeos entregues (gerados pelo 11-entregar.py)
+/entregas/
+
+# Modelos 3D do Poly Haven: cada computador baixa os seus (baixar.mjs)
+/editor/motion/modelos/polyhaven/*/

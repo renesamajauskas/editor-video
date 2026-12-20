@@ -1,0 +1,7 @@
+/* Estilo vibrante: papel claro, verde-limão de destaque e azul nos itálicos. */
+:root {
+  --papel: #F1EDE4; --pontos: rgba(18,18,18,.10); --tinta: #121212; --cartao: rgba(255,255,255,.97);
+  --destaque: #D9FF3D; --tinta-destaque: #121212; --acento: #2F5BFF; --alerta: #FF4B2B;
+  --leg-fundo: rgba(16,16,15,.93); --leg-texto: #FFFFFF; --disp-largura: 70%;
+  --fichas: #2F5BFF, #FF4B2B, #D9FF3D, #121212, #9B5BFF, #00B37E, #FFB020, #FF5BB0;
+}

@@ -1,0 +1,45 @@
+/* Fontes locais (pacotes @fontsource) e base das cenas. Caminhos relativos a editor/motion/motor/. */
+@font-face {
+  font-family: 'Archivo'; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%;
+  src: url(../../node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212;
+}
+@font-face {
+  font-family: 'Archivo'; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%;
+  src: url(../../node_modules/@fontsource-variable/archivo/files/archivo-latin-ext-standard-normal.woff2) format('woff2-variations');
+  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+20A0-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Instrument Serif'; font-style: italic; font-weight: 400;
+  src: url(../../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono'; font-style: normal; font-weight: 100 800;
+  src: url(../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2) format('woff2-variations');
+}
+
+html, body { margin: 0; padding: 0; overflow: hidden; background: #000; }
+#tela { position: relative; overflow: hidden; }
+#tela * { box-sizing: border-box; }
+.abs { position: absolute; left: 0; top: 0; will-change: auto; }
+
+/* Cena: tela do tamanho de window.TELA (1080x1920 por padrão), papel ao fundo, vídeo num canvas e as camadas por cima. */
+#tela { width: var(--tela-w, 1080px); height: var(--tela-h, 1920px); }
+#papel { position: absolute; inset: 0; background-color: var(--papel);
+         background-image: radial-gradient(var(--pontos) 2px, transparent 2.5px); background-size: 44px 44px; background-position: 22px 22px; }
+#video { position: absolute; left: 0; top: 0; }
+.cena { position: absolute; inset: 0; pointer-events: none; }
+/* Caixa alinhada automaticamente à área segura do formato ativo (publicada por motor.js). */
+.area-segura { position: absolute; top: var(--zona-topo, 269px); right: var(--zona-dir, 140px); bottom: var(--zona-base, 672px); left: var(--zona-esq, 65px); }
+/* Caixas prontas da anatomia de fala em tela cheia (valores dinâmicos via motor.js para orgânico ou anúncio). */
+.slot-fala-topo { position: absolute; left: var(--fala-x, 140px); top: var(--fala-topo-y, 250px); width: var(--fala-w, 800px); height: var(--fala-topo-h, 192px); display: flex; align-items: center; justify-content: center; }
+.slot-fala-base { position: absolute; left: var(--fala-x, 140px); top: var(--fala-base-y, 1114px); width: var(--fala-w, 800px); height: var(--fala-base-h, 346px); display: flex; align-items: center; justify-content: center; }
+.disp { font-family: var(--fonte-display, 'Archivo'); font-weight: 900; font-stretch: var(--disp-largura); text-transform: uppercase; line-height: .9; color: var(--tinta); white-space: nowrap; }
+.serif { font-family: 'Instrument Serif'; font-style: italic; font-weight: 400; line-height: 1; white-space: nowrap; color: var(--acento); }
+.mono { font-family: 'JetBrains Mono'; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.linha { position: absolute; left: 0; top: 0; display: flex; align-items: baseline; gap: .24em; white-space: nowrap; }
+.linha > span { display: inline-block; }
+.icone { position: absolute; left: 16px; top: 16px; width: 108px; height: 108px; border-radius: 26px; background: var(--tinta);
+         display: flex; align-items: center; justify-content: center; }
+.icone svg { width: 54%; height: 54%; position: absolute; }
+.cartao { position: absolute; left: 0; top: 0; background: var(--cartao); border-radius: 40px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.25); }

@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Consultório no cartoon realista: profissional à mesa, paciente na poltrona -->
+<script>window.TELA = { w: 1080, h: 1920 }; window.DADOS = { video: null, audio: null, fps: 30, duracao: 5 };</script>
+<link rel="stylesheet" href="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/base.css">
+<link rel="stylesheet" href="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/estilos/consultorio.css">
+<div id="tela"><div id="papel"></div><canvas id="video"></canvas></div>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/motor.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/legenda.js"></script>
+<script src="/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/modelos.js"></script>
+<script type="importmap">{"imports": {"three": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/three/build/three.module.js",
+  "three/addons/": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/three/examples/jsm/",
+  "postprocessing": "/Operacao/marketing/ferramentas/editor-video/editor/node_modules/postprocessing/build/index.js"}}</script>
+<script type="module">
+import { camadaRealista } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/camada-realista.js';
+import { consultorio } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/cenarios-realistas.js';
+import { sentarPalito } from '/Operacao/marketing/ferramentas/editor-video/editor/motion/motor/cartoon/palito.js';
+import { profissional, paciente, mover } from './comum.js';
+const camada = camadaRealista({ luz: 'dia', montar: async (k) => {
+  const C = await consultorio(k), alvo = new k.THREE.Vector3(C.assentos.paciente.x, 1.0, C.assentos.paciente.borda - 0.3);
+  sentarPalito(k, { ...C.assentos.profissional, desenhar: profissional }); sentarPalito(k, { ...C.assentos.paciente, desenhar: paciente });
+  return (t) => { mover(k.camera, t); C.animar(t); return { foco: alvo.distanceTo(k.camera.position) + 0.5 }; };
+} });
+montar({ modelos: [camada], legenda: false });
+</script>

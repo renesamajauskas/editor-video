@@ -1,0 +1,610 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Demonstração do GSAP completo no motor de motion.
+     Mostra SplitText, DrawSVG, MotionPath, MorphSVG e Flip rodando juntos em 1080x1920,
+     em sincronia determinística quadro a quadro com gestos.js (cameraMundo) e a identidade da marca.
+     Todas as cores e fontes vêm de consultorio.css, que segue Contexto/design.md (nenhuma cor fixa da marca no código). -->
+<link rel="stylesheet" href="../../motor/base.css">
+<link rel="stylesheet" href="../../motor/estilos/consultorio.css">
+
+<style>
+  .mundo {
+    position: absolute;
+    inset: 0;
+    width: var(--tela-w, 1080px);
+    height: var(--tela-h, 1920px);
+  }
+
+  .orb-fundo {
+    position: absolute;
+    width: 920px;
+    height: 920px;
+    border-radius: 50%;
+    left: 50%;
+    top: 340px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--destaque) 22%, transparent) 0%,
+      color-mix(in srgb, var(--acento) 10%, transparent) 45%,
+      transparent 72%
+    );
+    filter: blur(28px);
+    pointer-events: none;
+  }
+
+  .palco {
+    position: absolute;
+    inset: 0;
+    padding: 130px 76px 110px;
+    display: flex;
+    flex-direction: column;
+    gap: 36px;
+    font-family: var(--fonte-display);
+    color: var(--tinta);
+  }
+
+  /* Topo: etiqueta + título cinético (SplitText) */
+  .topo {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .etiqueta-marca {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    align-self: flex-start;
+    padding: 14px 24px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--cartao) 86%, transparent);
+    border: 1.5px solid color-mix(in srgb, var(--destaque) 40%, var(--borda));
+    font-family: var(--fonte-mono);
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--destaque);
+    text-transform: uppercase;
+  }
+
+  .ponto-vivo {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--destaque);
+    box-shadow: 0 0 18px var(--destaque);
+  }
+
+  .titulo-hero {
+    margin: 0;
+    font-family: var(--fonte-display);
+    font-size: 88px;
+    font-weight: 800;
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+    color: var(--tinta);
+  }
+
+  .titulo-hero .destaque-txt {
+    color: var(--destaque);
+  }
+
+  /* Cartão central: gráfico DrawSVG + ponto MotionPath + ícone MorphSVG */
+  .painel-evolucao {
+    position: relative;
+    background: color-mix(in srgb, var(--cartao) 92%, transparent);
+    border: 1.5px solid var(--borda);
+    border-radius: 36px;
+    padding: 40px 42px 36px;
+    box-shadow: 0 30px 80px color-mix(in srgb, var(--papel) 80%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+
+  .painel-cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .painel-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .painel-rotulo {
+    font-family: var(--fonte-mono);
+    font-size: 21px;
+    letter-spacing: 0.1em;
+    color: var(--tinta-suave);
+    text-transform: uppercase;
+  }
+
+  .painel-numero-linha {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+
+  .painel-valor {
+    font-family: var(--fonte-display);
+    font-size: 74px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--tinta);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .painel-delta {
+    font-family: var(--fonte-mono);
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--destaque);
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--destaque) 14%, transparent);
+  }
+
+  .selo-morph {
+    width: 104px;
+    height: 104px;
+    border-radius: 28px;
+    background: color-mix(in srgb, var(--destaque) 14%, var(--papel));
+    border: 2px solid color-mix(in srgb, var(--destaque) 45%, var(--borda));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .selo-morph svg {
+    width: 58px;
+    height: 58px;
+    overflow: visible;
+  }
+
+  .grafico-wrap {
+    position: relative;
+    width: 100%;
+    height: 360px;
+  }
+
+  .grafico-svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .semanas-linha {
+    display: flex;
+    justify-content: space-between;
+    padding: 0 24px;
+    font-family: var(--fonte-mono);
+    font-size: 22px;
+    color: var(--tinta-suave);
+    letter-spacing: 0.08em;
+  }
+
+  /* Grade inferior: reorganização fluida via Flip */
+  .grade-cards {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 22px;
+    min-height: 410px;
+    align-content: start;
+  }
+
+  .grade-cards.expandida {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .mini-card {
+    position: relative;
+    z-index: 1;
+    background: color-mix(in srgb, var(--cartao) 92%, transparent);
+    border: 1.5px solid var(--borda);
+    border-radius: 28px;
+    padding: 28px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+    height: 200px;
+    overflow: hidden;
+  }
+
+  .mini-card.principal {
+    z-index: 5;
+    border-color: color-mix(in srgb, var(--destaque) 55%, var(--borda));
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--destaque) 16%, var(--cartao)) 0%,
+      color-mix(in srgb, var(--cartao) 96%, transparent) 100%
+    );
+  }
+
+  .grade-cards.expandida .mini-card.principal {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    height: 200px;
+    padding: 30px 38px;
+  }
+
+  .grade-cards.expandida #card-checkin {
+    grid-row: 2;
+    grid-column: 1;
+    height: 200px;
+  }
+
+  .grade-cards.expandida #card-fotos {
+    grid-row: 2;
+    grid-column: 2;
+    height: 200px;
+  }
+
+  .mini-card-topo {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .mini-rotulo {
+    font-family: var(--fonte-mono);
+    font-size: 20px;
+    letter-spacing: 0.09em;
+    color: var(--tinta-suave);
+    text-transform: uppercase;
+  }
+
+  .mini-dado {
+    font-family: var(--fonte-display);
+    font-size: 56px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--tinta);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mini-card.principal .mini-dado {
+    color: var(--destaque);
+  }
+
+  .mini-desc {
+    font-size: 24px;
+    line-height: 1.25;
+    color: var(--tinta-suave);
+  }
+
+  .grade-cards.expandida .mini-card.principal .mini-desc {
+    color: var(--tinta);
+    font-size: 26px;
+  }
+
+  /* Barra de legenda dos plugins ativos no teste */
+  .barra-plugins {
+    margin-top: auto;
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    flex-wrap: nowrap;
+  }
+
+  .pilula-plugin {
+    font-family: var(--fonte-mono);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    padding: 12px 22px;
+    border-radius: 999px;
+    border: 1.5px solid var(--borda);
+    background: color-mix(in srgb, var(--cartao) 85%, transparent);
+    color: var(--tinta-suave);
+  }
+</style>
+
+<div id="tela">
+  <div id="papel"></div>
+  <canvas id="video" width="1080" height="1920"></canvas>
+
+  <div class="mundo" id="mundo">
+    <div class="orb-fundo" id="orb"></div>
+
+    <div class="palco">
+      <div class="topo">
+        <div class="etiqueta-marca" id="etiqueta">
+          <span class="ponto-vivo"></span>
+          <span>Motor GSAP</span>
+        </div>
+        <h1 class="titulo-hero" id="titulo">
+          Acompanhamento<br>
+          entre <span class="destaque-txt">consultas</span><br>
+          em movimento.
+        </h1>
+      </div>
+
+      <div class="painel-evolucao" id="painel">
+        <div class="painel-cabecalho">
+          <div class="painel-meta">
+            <span class="painel-rotulo">Adesão semanal (exemplo fictício)</span>
+            <div class="painel-numero-linha">
+              <span class="painel-valor" id="valor-adesao">58%</span>
+              <span class="painel-delta" id="delta-adesao">+34 pp</span>
+            </div>
+          </div>
+          <div class="selo-morph" id="selo-morph">
+            <svg viewBox="0 0 64 64" fill="none">
+              <!-- Forma inicial (relógio simplificado) que vira check via MorphSVG -->
+              <path id="forma-icone"
+                    d="M32 10 C19.85 10 10 19.85 10 32 C10 44.15 19.85 54 32 54 C44.15 54 54 44.15 54 32 C54 19.85 44.15 10 32 10 Z"
+                    stroke="var(--acento)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+              <path id="ponteiro-relogio"
+                    d="M32 20 L32 32 L41 37"
+                    stroke="var(--acento)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+              <!-- Alvo invisível para o MorphSVG (check limpo) -->
+              <path id="alvo-check" style="visibility:hidden"
+                    d="M14 34 L26 46 L51 19"
+                    stroke="var(--destaque)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="grafico-wrap">
+          <svg class="grafico-svg" viewBox="0 0 840 340" fill="none">
+            <!-- Linhas guia horizontais -->
+            <line x1="20" y1="60" x2="820" y2="60" stroke="var(--borda)" stroke-width="2" stroke-dasharray="8 10" />
+            <line x1="20" y1="170" x2="820" y2="170" stroke="var(--borda)" stroke-width="2" stroke-dasharray="8 10" />
+            <line x1="20" y1="280" x2="820" y2="280" stroke="var(--borda)" stroke-width="2" stroke-dasharray="8 10" />
+
+            <!-- Linha base fantasma -->
+            <path d="M40 270 C170 255, 240 215, 310 185 C400 148, 495 142, 570 102 C655 58, 725 56, 800 44"
+                  stroke="var(--borda)" stroke-width="6" stroke-linecap="round" opacity="0.55" />
+
+            <!-- Curva desenhada ao vivo via DrawSVG -->
+            <path id="curva-adesao"
+                  d="M40 270 C170 255, 240 215, 310 185 C400 148, 495 142, 570 102 C655 58, 725 56, 800 44"
+                  stroke="var(--destaque)" stroke-width="9" stroke-linecap="round" />
+
+            <!-- Pontos semanais -->
+            <circle class="ponto-sem" cx="40" cy="270" r="10" fill="var(--papel)" stroke="var(--destaque)" stroke-width="5" />
+            <circle class="ponto-sem" cx="310" cy="185" r="10" fill="var(--papel)" stroke="var(--destaque)" stroke-width="5" />
+            <circle class="ponto-sem" cx="570" cy="102" r="10" fill="var(--papel)" stroke="var(--destaque)" stroke-width="5" />
+            <circle class="ponto-sem" cx="800" cy="44" r="12" fill="var(--destaque)" stroke="var(--papel)" stroke-width="4" />
+
+            <!-- Marcador luminoso que viaja na curva via MotionPath -->
+            <g id="viajante">
+              <circle r="24" fill="var(--destaque)" opacity="0.22" />
+              <circle r="11" fill="var(--destaque)" stroke="var(--tinta)" stroke-width="3" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="semanas-linha">
+          <span>SEM 01</span>
+          <span>SEM 02</span>
+          <span>SEM 03</span>
+          <span>SEM 04</span>
+        </div>
+      </div>
+
+      <!-- Grade de cards reorganizada via Flip -->
+      <div class="grade-cards" id="grade-cards">
+        <div class="mini-card" id="card-checkin">
+          <div class="mini-card-topo">
+            <span class="mini-rotulo">Check-in</span>
+            <span class="mini-dado">4/4</span>
+          </div>
+          <span class="mini-desc">Respostas em dia</span>
+        </div>
+
+        <div class="mini-card principal" id="card-adesao">
+          <div class="mini-card-topo">
+            <span class="mini-rotulo">Meta semanal</span>
+            <span class="mini-dado">92%</span>
+          </div>
+          <span class="mini-desc">Ritmo mantido entre consultas</span>
+        </div>
+
+        <div class="mini-card" id="card-fotos">
+          <div class="mini-card-topo">
+            <span class="mini-rotulo">Registro</span>
+            <span class="mini-dado">12</span>
+          </div>
+          <span class="mini-desc">Marcos salvos</span>
+        </div>
+      </div>
+
+      <!-- Indicador visual do plugin ativo em cada momento -->
+      <div class="barra-plugins">
+        <span class="pilula-plugin" id="tag-split">SplitText</span>
+        <span class="pilula-plugin" id="tag-draw">DrawSVG + Path</span>
+        <span class="pilula-plugin" id="tag-morph">MorphSVG</span>
+        <span class="pilula-plugin" id="tag-flip">Flip</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.TELA = { w: 1080, h: 1920 };
+  window.DADOS = { video: null, audio: null, fps: 30, duracao: 6.0, palavras: [] };
+  window.BPM = 100;
+</script>
+<script src="../../motor/motor.js"></script>
+<script src="../../motor/gestos.js"></script>
+<script src="../../motor/gsap-ponte.js"></script>
+<script>
+  // Câmera viva do gestos.js em 1 linha (preset 'firme' com overscan seguro) combinada com GSAP.
+  temperar('firme');
+  const camViva = cameraViva(document.getElementById('mundo'));
+
+  // Auxiliar para acender a pílula do plugin em destaque naquele segundo (sem cor fixa da marca).
+  function marcarTag(tl, seletor, inicio, fim, destaqueCor, fundoDestaque) {
+    tl.to(seletor, {
+      color: destaqueCor,
+      borderColor: destaqueCor,
+      backgroundColor: fundoDestaque,
+      scale: 1.06,
+      duration: 0.25,
+      ease: 'back.out(1.4)',
+    }, inicio);
+    if (fim != null) {
+      tl.to(seletor, {
+        color: cor('tinta-suave'),
+        borderColor: cor('borda'),
+        backgroundColor: cor('cartao'),
+        scale: 1,
+        duration: 0.25,
+        ease: 'power2.out',
+      }, fim);
+    }
+  }
+
+  montar({
+    legenda: false,
+    modelos: [
+      camadaGsap({
+        ini: 0,
+        fim: 6.2,
+        cues: [
+          { t: 0.15, tipo: 'troca_sopro', f: 1650, vol: 0.45 },
+          { t: 1.55, tipo: 'nota_sobe', f: notaMusical(5), vol: 0.55 },
+          { t: 2.25, tipo: 'nota_sobe', f: notaMusical(7), vol: 0.55 },
+          { t: 2.95, tipo: 'nota_sobe', f: notaMusical(9), vol: 0.65 },
+          { t: 3.55, tipo: 'check', vol: 0.75 },
+          { t: 4.35, tipo: 'troca_notas', vol: 0.65, forte: true },
+        ],
+        montar({ gsap, tl, SplitText, MorphSVGPlugin, Flip }) {
+          const cDestaque = cor('destaque');
+          const cTintaDestaque = cor('tinta-destaque');
+          const cFundoAtivo = `color-mix(in srgb, ${cDestaque} 18%, transparent)`;
+          const cFundoSelo = `color-mix(in srgb, ${cDestaque} 24%, transparent)`;
+
+          // 1. SPLITTEXT (0.0s -> 1.4s): máscara por linha + entrada fluida por palavra
+          const split = SplitText.create('#titulo', {
+            type: 'lines,words',
+            mask: 'lines',
+          });
+
+          marcarTag(tl, '#tag-split', 0.05, 1.45, cDestaque, cFundoAtivo);
+
+          tl.from('#etiqueta', { y: -24, opacity: 0, duration: 0.5, ease: 'curvaEntrada' }, 0.05)
+            .from(split.words, {
+              yPercent: 115,
+              opacity: 0,
+              duration: 0.68,
+              stagger: 0.065,
+              ease: 'curvaEntrada',
+            }, 0.14);
+
+          // 2. PAINEL + DRAWSVG + MOTIONPATH (1.2s -> 3.4s)
+          tl.from('#painel', { y: 56, opacity: 0, scale: 0.96, duration: 0.65, ease: 'curvaPainel' }, 1.05);
+          tl.from('#delta-adesao', { scale: 0.7, opacity: 0, duration: 0.45, ease: 'back.out(1.6)' }, 2.65);
+
+          marcarTag(tl, '#tag-draw', 1.45, 3.45, cDestaque, cFundoAtivo);
+
+          // Prepara DrawSVG zerado e pontos semanais escondidos antes da linha passar
+          gsap.set('#curva-adesao', { drawSVG: '0%' });
+          gsap.set('.ponto-sem', { scale: 0, transformOrigin: '50% 50%' });
+          gsap.set('#viajante', { opacity: 0, scale: 0.6, transformOrigin: '50% 50%' });
+
+          // Desenho sincronizado da curva + marcador viajando exatamente sobre o traço
+          const pontos = gsap.utils.toArray('.ponto-sem');
+          const temposPontos = [1.50, 2.24, 2.74, 3.22];
+
+          tl.to('#viajante', { opacity: 1, scale: 1, duration: 0.25, ease: 'power2.out' }, 1.48)
+            .to('#curva-adesao', { drawSVG: '100%', duration: 1.75, ease: 'power2.inOut' }, 1.50)
+            .to('#viajante', {
+              motionPath: {
+                path: '#curva-adesao',
+                align: '#curva-adesao',
+                alignOrigin: [0.5, 0.5],
+              },
+              duration: 1.75,
+              ease: 'power2.inOut',
+            }, 1.50);
+
+          pontos.forEach((pt, idx) => {
+            tl.to(pt, { scale: 1, duration: 0.32, ease: 'back.out(2)' }, temposPontos[idx]);
+          });
+
+          // Contador numérico de 58% até 92% sincronizado com o desenho da curva
+          const cont = { v: 58 };
+          const elValor = document.getElementById('valor-adesao');
+          tl.to(cont, {
+            v: 92,
+            duration: 1.75,
+            ease: 'power2.inOut',
+            onUpdate() {
+              elValor.textContent = Math.round(cont.v) + '%';
+            },
+          }, 1.50);
+
+          // 3. MORPHSVG (3.45s -> 4.35s): relógio vira check de meta batida
+          marcarTag(tl, '#tag-morph', 3.45, 4.35, cDestaque, cFundoAtivo);
+
+          tl.to('#ponteiro-relogio', {
+            opacity: 0,
+            scale: 0.4,
+            transformOrigin: '50% 50%',
+            duration: 0.24,
+            ease: 'power2.in',
+          }, 3.48)
+            .to('#forma-icone', {
+              morphSVG: '#alvo-check',
+              stroke: cDestaque,
+              strokeWidth: 6,
+              duration: 0.62,
+              ease: 'expo.inOut',
+            }, 3.52)
+            .to('#selo-morph', {
+              scale: 1.12,
+              backgroundColor: cFundoSelo,
+              borderColor: cDestaque,
+              duration: 0.24,
+              ease: 'back.out(2)',
+            }, 3.85)
+            .to('#selo-morph', {
+              scale: 1,
+              duration: 0.35,
+              ease: 'power2.out',
+            }, 4.09);
+
+          // 4. CARDS + FLIP (entrada compacta em 1.30s; reorganização heroica em 4.35s)
+          const grade = document.getElementById('grade-cards');
+          const cards = gsap.utils.toArray('.mini-card');
+
+          // Captura o estado compacto (3 colunas) ANTES de aplicar a classe expandida (hero + 2 colunas)
+          const estadoCompacto = Flip.getState(cards);
+          grade.classList.add('expandida');
+          const animFlip = Flip.from(estadoCompacto, {
+            duration: 0.85,
+            ease: 'curvaHeroica',
+            scale: false,
+            simple: true,
+            stagger: 0.04,
+            paused: true,
+          });
+          // Garante que no instante 0 (antes de 4.35s) os cards estejam no layout compacto
+          animFlip.progress(0);
+
+          // Entrada suave da grade (wrapper) sem disputar geometria com o Flip
+          tl.from(grade, { y: 48, opacity: 0, duration: 0.6, ease: 'curvaPainel' }, 1.30);
+
+          marcarTag(tl, '#tag-flip', 4.35, null, cTintaDestaque, cDestaque);
+          tl.add(animFlip.play(), 4.35);
+
+          // Brilho final suave no orb de fundo
+          tl.to('#orb', { scale: 1.18, opacity: 1, duration: 2.2, ease: 'sine.inOut' }, 3.6);
+        },
+        atualizar(_tLocal, tGlobal) {
+          camViva.seek(tGlobal, { desfoque: false });
+        },
+      }),
+    ],
+  });
+</script>
