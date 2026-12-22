@@ -45,100 +45,113 @@ Entre uma fase e outra, revisores (os **julgadores**) olham a peça do zero e ap
 
 ```mermaid
 flowchart TD
-    INICIO(["Início da sessão\nverificar.py --se-preciso"]) --> ENTRADA{"Qual é o material?"}
+    INICIO(["Início: conferir ambiente do computador"]) --> ENTRADA{"Como você vai começar?"}
 
-    %% --- ENTRADAS ---
-    ENTRADA -->|"Várias tomadas"| E00["00-montar-tomadas.py\nTranscreve todas, analisar-ritmo.py,\nmontagem.json + --ouvir"]
-    ENTRADA -->|"1 gravação"| E01["01 extrair áudio -> 02 transcrever\nParakeet local + vocabulario.md"]
-    ENTRADA -->|"Sem gravação\n(só animação)"| C_PREP["09-motion-graphics.py\n--preparar --sem-video --duracao N"]
+    ENTRADA -->|"Várias gravações"| M01
+    ENTRADA -->|"Uma gravação"| E01
+    ENTRADA -->|"Sem gravação\n(só animação)"| C01
 
-    E01 --> E03["03-remover-silencios.py\nCorta pausas mortas"]
-    E03 --> E04["04-remover-erros.py\n--sugerir + validação de ouvido"]
-
-    %% --- FASE 1: FALA ---
-    subgraph FASE1["Fase 1: Fala (vídeo gravado)"]
+    subgraph MULTI["Várias gravações (montagem das tomadas)"]
         direction TB
-        E05["05-suavizar-cortes.py\nPunch-in/out, J/L-cut, rosto"]
-        E06["06-tratar-audio.py\nDeepFilterNet, EQ, -16 LUFS,\n--comparar-timbres de ouvido"]
-        E07["07-ajustar-ritmo.py (opcional)\nAcelera trechos arrastados + --aplicar"]
-        J_FALA["Julgadores: História + Fala\n+ Aprovação de ouvido"]
-        ENT_FALA["11-entregar.py --fase fala\nTranscrição, voz e sem-animacao.mp4"]
+        M01["Separar o áudio de cada gravação"]
+        M02["Transcrever todas e numerar cada fala"]
+        M03["Você escolhe quais falas entram e o ritmo"]
+        M04["Cortar silêncios, erros e ajustar pausas"]
+        M05["Ouvir prova rápida de áudio e validar"]
+        M06["Montar o vídeo contínuo com cor padronizada"]
+        M01 --> M02 --> M03 --> M04 --> M05 --> M06
+    end
+
+    subgraph UNICA["Uma gravação"]
+        direction TB
+        E01["Separar o áudio do vídeo"]
+        E02["Transcrever palavra por palavra"]
+        E03["Cortar pausas mortas"]
+        E04["A IA aponta erros e repetições;\nvocê confirma de ouvido"]
+        E01 --> E02 --> E03 --> E04
+    end
+
+    subgraph FASE1["Fase 1: Acabamento da fala"]
+        direction TB
+        E05["Suavizar cortes (zoom leve, áudio sem estalo\ne rosto no lugar)"]
+        E06["Limpar ruído, equalizar e escolher\no timbre da voz de ouvido"]
+        E07["Acelerar de leve trechos arrastados (opcional)"]
+        J_FALA["Revisão da história e da fala\n+ sua aprovação de ouvido"]
+        ENT_FALA["Guardar a fala pronta e a transcrição"]
         E05 --> E06 --> E07 --> J_FALA --> ENT_FALA
     end
 
-    E00 --> E05
+    M06 --> E05
     E04 --> E05
 
-    ENT_FALA --> CAMINHO{"Qual caminho seguir?"}
+    ENT_FALA --> CAMINHO{"Qual formato você quer?"}
 
-    %% --- CAMINHO A: LEGENDA PURA ---
-    subgraph CAMA["Caminho A: Legenda pura"]
+    subgraph CAMA["Caminho A: Só legenda"]
         direction TB
-        A_COMP["comparar-legendas.py\nEscolhe estilo + 08 SRT (opcional)"]
-        A_LEG["09-adicionar-legendas.py\nFINAL-legenda.mp4 (área segura)"]
-        A_MUS["10-adicionar-musica.py (opcional)\nTrilha com ducking sob a voz"]
-        A_COMP --> A_LEG --> A_MUS
+        A01["Comparar estilos e escolher a legenda"]
+        A02["Gravar a legenda no vídeo\n(fora dos botões do aplicativo)"]
+        A03["Adicionar música de fundo baixando\nquando você fala (opcional)"]
+        A01 --> A02 --> A03
     end
 
-    CAMINHO -->|"A. Só legenda"| A_COMP
+    CAMINHO -->|"Só legenda"| A01
+    CAMINHO -->|"Vídeo + animações"| B01["Mapear o tempo de cada palavra\ne a posição do rosto"]
 
-    %% --- PREPARO DOS CAMINHOS B E C ---
-    CAMINHO -->|"B. Gravado + Motion"| B_PREP["09-motion-graphics.py --preparar\nGera dados.js, roteiro.txt e cena.html"]
-    C_PREP --> TRILHA_C["Trilha primeiro (andamento fixo)\ncompor.py ou analisar-musica.py\n(--virada + grade.js com bandas)"]
-
-    %% --- FASE 2: RASCUNHO ---
-    subgraph FASE2["Fase 2: Rascunho (Caminhos B e C)"]
+    subgraph CAMC["Caminho C: Só animação"]
         direction TB
-        REF["estudar-referencia.py (opcional)\n--primeira-impressao (mudo) e --par A/B"]
-        BRIEF["BRIEFING.md (até 2 rodadas)\nDireção visual, tabela de cenas,\nmapa de som e teste de emenda"]
-        RASC["Rascunho em blocos simples\nPrévia ao vivo: render.mjs --previa"]
-        J_RASC["Julgador: Rascunho\n+ Aprovação em movimento"]
-        ENT_RASC["11-entregar.py --fase rascunho"]
-        REF --> BRIEF --> RASC --> J_RASC --> ENT_RASC
+        C01["Definir duração e ritmo da peça"]
+        C02["Escolher ou compor a música primeiro\n(a edição segue a batida, nunca estica a música)"]
+        C01 --> C02
     end
 
-    B_PREP --> REF
-    TRILHA_C --> REF
-
-    %% --- FASE 3: ACABAMENTO ---
-    subgraph FASE3["Fase 3: Acabamento (Motion + Som)"]
+    subgraph FASE2["Fase 2: Planejamento e Rascunho"]
         direction TB
-        CENA["Cena completa em cena.html\nMotor, gestos, efeitos, GSAP, 3D,\ncartoon, foto-profunda, luz real opcional"]
-        SOM["Som e música na grade\nsfx.mjs (alinhamento de ataque), criar-som.py,\nmusica.py / compor.py / analisar-musica.py"]
-        REV["Revisão antes do render\n--folha (QA visual + movimento)\n+ render.mjs --previa"]
-        RENDER["Render paralelo: render.mjs\n--retomar por blocos (SHA-256),\nmaster 2-pass -16 LUFS + limiter 4x\n(+ etapa 10 se houver voz)"]
-        CENA --> SOM --> REV --> RENDER
+        R01["Estudar vídeos de referência (opcional)"]
+        R02["Briefing rápido (até 2 rodadas):\nvisual, tabela de cenas e mapa de som"]
+        R03["Montar rascunho em blocos simples\ne ver ao vivo no navegador"]
+        R04["Revisão do rascunho\n+ sua aprovação em movimento"]
+        R01 --> R02 --> R03 --> R04
     end
 
-    ENT_RASC --> CENA
+    B01 --> R01
+    C02 --> R01
 
-    %% --- AUDITORIA E JULGADORES FINAIS ---
-    subgraph AUDIT["Auditoria pós-render e Julgadores finais"]
+    subgraph FASE3["Fase 3: Acabamento visual e sonoro"]
         direction TB
-        AUD_V["auditar-video.py\nBT.709, PTS, flash, bloco preto, ritmo,\n--tiras, --detalhe 1:1 e --html A/B"]
-        AUD_S["auditar-som.py + ouvir-mix.py\nLUFS, fase mono, bordas, cues,\nsala A/B nivelada + modo celular"]
-        J_FIN["Julgadores: Movimento + Imagem + Som\nfolhas-para-julgar.py + relatórios"]
-        APROV{"Aprovado pela pessoa?"}
+        F01["Construir as cenas finais\n(textos, gráficos, 3D, desenho ou fotos)"]
+        F02["Encaixar efeitos sonoros e música\nno tempo exato da imagem"]
+        F03["Conferir folha de quadros:\ntexto legível, contraste e movimento"]
+        F04["Gerar o vídeo final em paralelo\n(com retomada se pausar)"]
+        F01 --> F02 --> F03 --> F04
+    end
+
+    R04 --> F01
+
+    subgraph AUDIT["Conferência final e aprovação"]
+        direction TB
+        AUD_V["Conferência automática de imagem\n(cores, cortes, piscadas, travamentos e ritmo)"]
+        AUD_S["Conferência de som e sala de comparação\nno mesmo volume (inclusive no modo celular)"]
+        J_FIN["Revisores de movimento, imagem e som"]
+        APROV{"Você aprova o vídeo final?"}
         AUD_V --> J_FIN
         AUD_S --> J_FIN
         J_FIN --> APROV
     end
 
-    A_MUS --> AUD_V
-    A_MUS --> AUD_S
-    RENDER --> AUD_V
-    RENDER --> AUD_S
-    APROV -->|"Ajustes (nota 5 ou 8)"| CENA
+    A03 --> AUD_V
+    A03 --> AUD_S
+    F04 --> AUD_V
+    F04 --> AUD_S
+    APROV -->|"Ajustar detalhes"| F01
 
-    %% --- ENTREGA ---
     subgraph FIM["Entrega e limpeza"]
         direction TB
-        ENT_FIN["11-entregar.py --fase final --versao vN\nSalva vídeo, áudio, música, ARQUIVOS.md\ne checagem de volume, pico e clarões"]
-        LIMP["limpar.py --confirmar (opcional)\nEnvia intermediários para a Lixeira"]
+        ENT_FIN["Salvar vídeo final, voz, música e transcrição\nna pasta de entrega (com checagem final)"]
+        LIMP["Enviar arquivos temporários para a Lixeira\n(opcional, só com sua confirmação)"]
         ENT_FIN --> LIMP
     end
 
-    APROV -->|"Sim"| ENT_FIN
+    APROV -->|"Sim, aprovado"| ENT_FIN
 ```
 
 ### As etapas (scripts em `editor/etapas/`)
