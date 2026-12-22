@@ -231,10 +231,32 @@
   };
   const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
+  function corContornoOuSombra(cs) {
+    const strokeW = parseFloat(cs.webkitTextStrokeWidth || '0');
+    if (strokeW >= 1 && cs.webkitTextStrokeColor) {
+      const c = corRGBA(cs.webkitTextStrokeColor);
+      if (c[3] >= 0.5) return c;
+    }
+    const ts = cs.textShadow;
+    if (ts && ts !== 'none') {
+      const m = ts.match(/rgba?\([^)]+\)/);
+      if (m) {
+        const c = corRGBA(m[0]);
+        if (c[3] >= 0.45) return c;
+      }
+    }
+    return null;
+  }
+
   function checarContraste(m, fundo) {
     const [r, g, b, a] = corRGBA(m.cs.color);
     const alfa = a * m.opac;
     if (alfa < 0.05) return [];   // texto com gradiente (background-clip: text) ou invisível
+    const contorno = corContornoOuSombra(m.cs);
+    if (contorno) {
+      const txDireto = [r, g, b];
+      if (contraste(txDireto, contorno) >= CONTRASTE_MIN) return [];
+    }
     const c = m.caixa;
     const x0 = Math.max(0, Math.floor(c.l)), y0 = Math.max(0, Math.floor(c.t));
     const x1 = Math.min(fundo.width, Math.ceil(c.r)), y1 = Math.min(fundo.height, Math.ceil(c.b));
@@ -250,10 +272,11 @@
       }
     }
     valores.sort((p, q) => p - q);
-    const tipico = valores[Math.floor(valores.length / 2)];
+    // 20º percentil: pega trechos de fundo difícil sem distorcer por um pixel isolado.
+    const tipico = valores[Math.floor(valores.length * 0.2)];
     if (tipico >= CONTRASTE_MIN) return [];
     return [{ tipo: 'contraste', chave: `contraste|${rotulo(m.el)}|${m.cs.color}`, px: CONTRASTE_MIN - tipico,
-      onde: `${num(tipico, 2)}:1, abaixo de 4,5:1 (${rotulo(m.el)}, cor ${m.cs.color})` }];
+      onde: `${num(tipico, 2)}:1 (p20), abaixo de 4,5:1 (${rotulo(m.el)}, cor ${m.cs.color})` }];
   }
 
   // ----------------------------------------------------------------------------------------------

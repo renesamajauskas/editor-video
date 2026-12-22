@@ -8,6 +8,9 @@ Motion e som são desenhados juntos. Motores: `editor/motion/sfx.mjs` (efeitos s
 - O som cai no contato (o `marcos` da cadeia dá o instante). O visual pode adiantar até ~66 ms em relação ao som ou à palavra falada, nunca atrasar.
 - Som que acompanha dado (número subindo, barra crescendo) acelera e desacelera junto.
 - Catálogo: `assets/sound-effects/codigo/catalogo.md`. Sons gravados entram por nome em `nomes.json`.
+- O pacote curado em `assets/sound-effects/earshot/` (19 efeitos realistas livres para redistribuição) já entra automaticamente via `nomes.json`. Quem quiser gerar novos efeitos sob demanda por texto ou auditar mixagem e sincronia pode instalar opcionalmente o [earshot](https://github.com/Leonxlnx/earshot) (instruções em `assets/sound-effects/earshot/LEIAME.md`).
+- **Criar ou trocar um som na hora (quando faltar no catálogo ou a pessoa não gostar na prévia):** a IA traduz o pedido para inglês e roda `python editor/etapas/criar-som.py "<descrição em inglês>" --nome <nome> --n 3 --video <previa.mp4> --instante <segundo>` (aceita `--mais-grave`, `--mais-agudo`, `--mais-curto`, `--mais-suave`, `--duracao` e `--construir` para som composto). O script recorta um trecho leve do vídeo e gera `escolher-som.html`, onde a pessoa testa cada opção já sincronizada no vídeo, escolhe o vencedor ou pede ajuste. Se ela aprovar para uso geral, rode `python editor/etapas/criar-som.py --salvar <arquivo.wav> --nome <nome>` para gravar em `assets/sound-effects/earshot/nomes.json`.
+- Auditoria de áudio para o julgamento final: rode `python editor/etapas/auditar-som.py <nome>` e entregue `auditoria-som.txt` (e `folha-som.png`, quando o `earshot` completo estiver instalado) ao julgador em `editor/docs/julgadores/som.md`.
 
 ## Música
 

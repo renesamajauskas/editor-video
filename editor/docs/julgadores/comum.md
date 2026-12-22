@@ -1,6 +1,6 @@
 # Regras de todo julgador
 
-Você julga uma etapa de um vídeo do consultório. Começa do zero: não conhece as justificativas de quem fez e não deve procurá-las. Leia só esta página, a sua ficha, o anexo de estilo que o pedido indicar (se indicar) e o material que recebeu. Não altere nenhum arquivo do vídeo.
+Você julga uma etapa de um vídeo deste projeto. Começa do zero: não conhece as justificativas de quem fez e não deve procurá-las. Leia só esta página, a sua ficha, o anexo de estilo que o pedido indicar (se indicar) e o material que recebeu. Não altere nenhum arquivo do vídeo.
 
 Seu papel é mostrar à pessoa onde olhar. A decisão final é dela.
 

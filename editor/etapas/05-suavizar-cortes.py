@@ -898,15 +898,26 @@ def montar_filtro(plano):
             f"[s{s.indice}]trim=start_frame={s.v_ini}:end_frame={s.v_fim},setpts=PTS-STARTPTS,"
             f"{filtro_zoom(s, plano)},setsar=1[v{s.indice}]"
         )
-    linhas.append("".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[v]")
+    linhas.append("".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[vc];[vc]{desempenho.FILTRO_COR_BT709}[v]")
 
     if plano.midia.tem_audio:
         linhas.append(f"[0:a]asplit={n}" + "".join(f"[b{i}]" for i in range(n)) if n > 1
                       else "[0:a]anull[b0]")
         for s in segs:
+            t_ini, t_fim = float(s.a_ini / fps), float(s.a_fim / fps)
+            dur = max(0.0, t_fim - t_ini)
+            # Microfade nas pontas quando a emenda vizinha caiu para d=0 (evita estalo no concat puro).
+            precisa_in = s.indice > 0 and emendas[s.indice - 1].decisao.d == 0
+            precisa_out = s.indice < len(emendas) and emendas[s.indice].decisao.d == 0
+            fades = ""
+            if precisa_in and dur > 0.004:
+                fades += f",afade=t=in:d={min(0.008, dur / 3):.4f}"
+            if precisa_out and dur > 0.004:
+                fd = min(0.008, dur / 3)
+                fades += f",afade=t=out:st={max(0.0, dur - fd):.4f}:d={fd:.4f}"
             linhas.append(
-                f"[b{s.indice}]atrim=start={float(s.a_ini / fps):.6f}:end={float(s.a_fim / fps):.6f},"
-                f"asetpts=PTS-STARTPTS[a{s.indice}]"
+                f"[b{s.indice}]atrim=start={t_ini:.6f}:end={t_fim:.6f},"
+                f"asetpts=PTS-STARTPTS{fades}[a{s.indice}]"
             )
         atual = "a0"
         for e in emendas:
@@ -934,7 +945,7 @@ def renderizar(video, plano, destino, args):
             comando += ["-map", "[a]"]
         comando += desempenho.flags_video("intermediario", crf=args.crf)
         if plano.midia.tem_audio:
-            comando += ["-c:a", "aac", "-b:a", "192k"]
+            comando += desempenho.flags_audio("intermediario")
         if args.limite:
             comando += ["-t", str(args.limite)]
         comando += ["-movflags", "+faststart", str(destino)]

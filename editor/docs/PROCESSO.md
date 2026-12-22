@@ -150,7 +150,7 @@ editor-video/
 │   └── package.json           dependências do Node (node_modules/ fica aqui)
 ├── assets/
 │   ├── soundtracks/           trilhas do autor do editor (livres)
-│   └── sound-effects/         codigo/ e kenney-*/ (livres); mixkit/ e pixabay/ (só locais)
+│   └── sound-effects/         codigo/, earshot/ e kenney-*/ (livres); mixkit/ e pixabay/ (só locais)
 ├── ferramentas/               programas de terceiros: deep-filter.exe
 ├── projeto/                   o que é deste projeto: vocabulario.md, historico-estilos.md
 └── videos/<nome>/             um vídeo por pasta (com motion/ quando há animação)
@@ -158,7 +158,7 @@ editor-video/
 
 | Onde | O quê |
 |---|---|
-| `editor/etapas/` | as etapas 00 a 11, `analisar-ritmo.py` (lê a fala sílaba por sílaba), `desempenho.py` (ajusta ao computador), `pastas.py` (raiz do projeto, pastas do editor, assets, ferramentas e de cada vídeo) e `limpar.py` (manda os vídeos intermediários de um vídeo finalizado para a Lixeira; só simula sem `--confirmar`) |
+| `editor/etapas/` | as etapas 00 a 11, `analisar-ritmo.py` (lê a fala sílaba por sílaba), `criar-som.py` (cria ou ajusta efeitos via `earshot` opcional e gera `escolher-som.html` com trecho leve do vídeo sincronizado), `auditar-som.py` (mede loudness/pico e gera folha visual de som via `earshot` opcional para `julgadores/som.md`), `desempenho.py` (ajusta ao computador), `pastas.py` (raiz do projeto, pastas do editor, assets, ferramentas e de cada vídeo) e `limpar.py` (manda os vídeos intermediários de um vídeo finalizado para a Lixeira; só simula sem `--confirmar`) |
 | `editor/verificar.py` | confere e instala o ambiente; `--se-preciso` responde numa linha se este computador já foi verificado (impressão digital da máquina em `editor/.ambiente.json`) |
 | `editor/motion/render.mjs` | render das cenas: servidor HTTP local, Chromium sem janela (Playwright), um processo por parte, print em JPEG, placa de vídeo quando houver (cai sozinho no software) |
 | `editor/motion/motor/` | motor das cenas: `motor.js` (molas, trilhas, câmera do vídeo, grade de batidas, `montar`), `legenda.js`, `modelos.js`, `gestos.js`, `efeitos.js`, `tres.js` e `tres-objetos.js` (3D), `gsap-ponte.js` (GSAP), `cartoon/` (personagem de desenho em mundo 3D), `foto-profunda.js`, `base.css`, `estilos/` |
@@ -169,7 +169,7 @@ editor-video/
 | `editor/motion/sfx.mjs` | 61 efeitos sonoros sintetizados; também mistura arquivos de som |
 | `editor/motion/modelo-cena.html` | cena inicial copiada pelo `--preparar` |
 | `editor/docs/BRIEFING.md` | perguntas antes de criar as cenas |
-| `assets/sound-effects/` | efeitos sonoros: de código, Kenney (CC0), Mixkit, Pixabay; `LEIAME.md` com licenças e registro de downloads |
+| `assets/sound-effects/` | efeitos sonoros: de código, `earshot/` (19 sons curados livres para redistribuição), Kenney (CC0), Mixkit, Pixabay; `LEIAME.md` com licenças e registro de downloads |
 | `assets/soundtracks/` | trilhas próprias (`soundtrack-lofi-flat.mp3` é a padrão do 10; `soundtrack-lofi.mp3`), criadas pelo autor do editor |
 | `ferramentas/deep-filter.exe` | DeepFilterNet (redução de ruído do 06) |
 | `projeto/vocabulario.md` | termos que a transcrição costuma errar (do negócio do usuário) |
@@ -207,7 +207,7 @@ editor-video/
 | DeepFilterNet (MIT/Apache 2.0) | sim, com o aviso de licença |
 | Parakeet TDT 0.6B v3 (NVIDIA, CC-BY-4.0) | uso comercial permitido, **com crédito à NVIDIA** na documentação; o modelo é baixado na instalação |
 | FFmpeg (a versão instalada é GPL) | **não embutir**: o comprador instala |
-| sons de código e Kenney (CC0) | sim |
+| sons de código, `earshot/` (renderizados via [Leonxlnx/earshot](https://github.com/Leonxlnx/earshot), MIT / modelos CC0) e Kenney (CC0) | sim (o pacote `earshot` em si é opcional e não vai embutido) |
 | sons do Mixkit e do Pixabay | **não** (as licenças proíbem distribuir dentro de ferramenta ou template) |
 | `assets/soundtracks/` (trilhas lo-fi) | sim: criadas pelo autor do editor, livres para uso |
 | Mãos 3D (CC0) e seta do mouse (Lucide, ISC) | sim, veja `editor/motion/modelos/mao/LEIAME.md` |

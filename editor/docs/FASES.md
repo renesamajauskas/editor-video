@@ -79,8 +79,8 @@ abrir. Se já existe a pasta do roteiro, use essa e o mesmo nome em `videos/<nom
 1. Leia o `andamento.md`, o `briefing.md` e as partes 2 e 3 do [CRITERIOS.md](CRITERIOS.md).
 2. Troque cada bloco pelo elemento acabado. **Cenas e instantes não mudam.** Se algo não funcionar, pare e mostre.
    Comece pela cena mais difícil.
-3. Ponha efeitos e música conforme o mapa de som e gere uma prévia (`--limite 30`) para a pessoa **ouvir**.
-4. Gere a folha, corrija os avisos e faça a conferência da parte 3. Depois, se houver, os julgadores de movimento e imagem.
+3. Ponha efeitos e música conforme o mapa de som (os 19 efeitos curados de `assets/sound-effects/earshot/` entram sozinhos pelo nome) e gere uma prévia (`--limite 30`) para a pessoa **ouvir**. Se faltar um som no catálogo ou a pessoa não gostar de um efeito, rode `python editor/etapas/criar-som.py "<descrição em inglês>" --nome <nome> --n 3 --video <previa.mp4> --instante <segundo>` e entregue `escolher-som.html` para ela testar as variações sincronizadas no trecho do vídeo (e `--salvar` se quiser guardar no pacote padrão).
+4. Gere a folha, corrija os avisos e faça a conferência da parte 3. Depois de renderizar o vídeo completo com áudio e música, rode `python editor/etapas/auditar-som.py <nome>` e, se houver julgadores, chame os de movimento, imagem e **som** em paralelo.
 5. Mostre o vídeo com a lista do que ainda está fraco. A cada versão mostrada, `11-entregar.py <nome> --fase final`.
    Versão reprovada não se apaga.
 6. **Aprovação:** com o ok, escreva a legenda do post, que desperta curiosidade em vez de resumir o vídeo, e grave no
@@ -99,10 +99,12 @@ avisa que a peça não passou por julgador. As fichas ficam em [julgadores/](jul
 | Rascunho | rascunho | O ritmo segura? Há buraco? Cada elemento tem papel e está na hora certa? |
 | Movimento | acabamento | Está no instante exato? Há antecipação? Os contatos funcionam quadro a quadro? |
 | Imagem | acabamento (e vídeo só com legenda) | A tela é bem usada? Dá para ler? Cobre o rosto? Está na marca? |
+| Som | acabamento (e vídeo só com legenda com música) | Volume e pico estão na faixa? A voz fica limpa? Os efeitos caem no quadro sem excesso? |
 
 1. **Material:** sempre da peça completa, com fecho. Vídeo vira folhas de quadros (da pasta `editor-video`):
    `python editor/etapas/folhas-para-julgar.py <video> --dados videos/<nome>/motion/dados.js --saida <pasta temporária>`.
    Para o de imagem, também as folhas grandes: o mesmo comando com `--passo 1.5 --largura 480 --colunas 3 --linhas 2`.
+   Para o de **som**: `python editor/etapas/auditar-som.py <nome>`, que gera `auditoria-som.txt` e (quando o `earshot` completo está instalado) `folha-som.png` em `videos/<nome>/previas/`.
 2. **Um ajudante novo por julgador**, sem o histórico da conversa. Dois da mesma fase vão em paralelo.
 3. **O pedido diz só:** ler `comum.md` e a ficha dele, onde está o material, o objetivo em uma frase, público, formato
    e rodada, e o que já foi aprovado. Nunca a opinião da pessoa nem o que você suspeita. Se a peça usa o Palito no

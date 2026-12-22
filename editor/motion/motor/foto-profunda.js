@@ -16,32 +16,39 @@ in vec2 p; out vec2 uv;
 void main() { uv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p, 0.0, 1.0); }`;
 
 // Para cada ponto da tela, desce do mais perto para o fundo até encostar na foto: quem está na frente cobre quem está
-// atrás, e a borda sai limpa. (O original aproximava por tentativas, o que serrilhava as bordas das nossas fotos.)
+// atrás, e a borda sai limpa. Os 6 sub-quadros de desfoque de movimento são somados em float32 no próprio shader,
+// evitando faixas (banding) de acumulação em 8 bits em céus e degradês lisos.
 const PROF_FRAG = `#version 300 es
 precision highp float;
 in vec2 uv; out vec4 cor;
 uniform sampler2D foto, prof;
-uniform vec2 centro, lado, corte0, corteT;
-uniform float zoom, forca, foco, aspecto, peso;
+uniform vec2 centros[6], corte0, corteT;
+uniform float zooms[6], forcas[6], lados[6];
+uniform float foco, aspecto;
 vec2 naFoto(vec2 s) { return corte0 + s * corteT; }
-vec2 volta(float d) {
-  vec2 v = vec2((uv.x - 0.5) * aspecto, uv.y - 0.5) - lado * (d - foco);
+vec2 volta(float d, vec2 centro, float lado, float zoom, float forca) {
+  vec2 v = vec2((uv.x - 0.5) * aspecto, uv.y - 0.5) - vec2(lado, 0.0) * (d - foco);
   v /= zoom * (1.0 + forca * (d - foco));
   return centro + vec2(v.x / aspecto, v.y);
 }
 void main() {
-  float fora = 1.0, dentro = 0.0;
-  for (int i = 0; i <= 48; i++) {
-    float d = 1.0 - float(i) / 48.0;
-    if (texture(prof, naFoto(volta(d))).r >= d) { dentro = d; break; }
-    fora = d;
+  vec3 acum = vec3(0.0);
+  for (int k = 0; k < 6; k++) {
+    vec2 centro = centros[k];
+    float zoom = zooms[k], forca = forcas[k], lado = lados[k];
+    float fora = 1.0, dentro = 0.0;
+    for (int i = 0; i <= 48; i++) {
+      float d = 1.0 - float(i) / 48.0;
+      if (texture(prof, naFoto(volta(d, centro, lado, zoom, forca))).r >= d) { dentro = d; break; }
+      fora = d;
+    }
+    for (int i = 0; i < 6; i++) {
+      float d = 0.5 * (fora + dentro);
+      if (texture(prof, naFoto(volta(d, centro, lado, zoom, forca))).r >= d) dentro = d; else fora = d;
+    }
+    acum += texture(foto, naFoto(volta(dentro, centro, lado, zoom, forca))).rgb;
   }
-  for (int i = 0; i < 6; i++) {
-    float d = 0.5 * (fora + dentro);
-    if (texture(prof, naFoto(volta(d))).r >= d) dentro = d; else fora = d;
-  }
-  vec2 s = volta(dentro);
-  cor = vec4(texture(foto, naFoto(s)).rgb, peso);
+  cor = vec4(acum / 6.0, 1.0);
 }`;
 
 // foto, profundidade: caminhos (padrão da profundidade: <foto>-prof.png)
@@ -129,6 +136,8 @@ function fotoProfunda({ ini = 0, fim = null, foto, profundidade = null, moviment
     return { zoom, centro, forca: movimento === 'lado' ? 0 : PROF_FORCA * dose * e, lado: PROF_LADO * dose * (1 - 2 * e) };
   };
 
+  const uCentros = new Float32Array(SUB * 2);
+  const uZooms = new Float32Array(SUB), uForcas = new Float32Array(SUB), uLados = new Float32Array(SUB);
   return {
     seek(t) {
       const visivel = pronto && t >= a && t < b + saida;
@@ -136,14 +145,17 @@ function fotoProfunda({ ini = 0, fim = null, foto, profundidade = null, moviment
       if (!visivel) return;
       canvas.style.opacity = Math.min(entrada ? lim((t - a) / entrada) : 1, saida ? 1 - lim((t - b) / saida) : 1);
       gl.uniform1f(U('foco'), parado);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      for (let k = 0; k < SUB; k++) {                                     // desfoque de movimento: média de 6 instantes
+      gl.disable(gl.BLEND);
+      for (let k = 0; k < SUB; k++) {
         const q = camera(t + (k / (SUB - 1) - 0.5) * OBTURADOR);
-        gl.uniform1f(U('zoom'), q.zoom); gl.uniform1f(U('forca'), q.forca);
-        gl.uniform2f(U('centro'), ...q.centro); gl.uniform2f(U('lado'), q.lado, 0);
-        gl.uniform1f(U('peso'), 1 / (k + 1));
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        uCentros[k * 2] = q.centro[0]; uCentros[k * 2 + 1] = q.centro[1];
+        uZooms[k] = q.zoom; uForcas[k] = q.forca; uLados[k] = q.lado;
       }
+      gl.uniform2fv(U('centros'), uCentros);
+      gl.uniform1fv(U('zooms'), uZooms);
+      gl.uniform1fv(U('forcas'), uForcas);
+      gl.uniform1fv(U('lados'), uLados);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
   };
 }

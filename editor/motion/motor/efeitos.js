@@ -12,9 +12,10 @@
 // constante e fraco, brilho só no que o olho deve seguir, varrida com direção e sem pausa morta.
 
 // ------------------------------------------------------------------ grão
-// Seis ladrilhos de ruído pré-gerados; troca a 24 quadros/s (cadência de filme) com deslocamento
-// sorteado pela semente. mistura overlay: some no branco puro e no preto puro, aparece nos meios-tons.
-function grao(pai, { forca = 0.07, tam = 220, fps = 24, semente = 11 } = {}) {
+// Seis ladrilhos de ruído pré-gerados; acompanha o fps do render por padrão (sem cadência irregular).
+// Mistura overlay: some no branco puro e no preto puro, aparece nos meios-tons.
+function grao(pai, { forca = 0.07, tam = 220, fps = null, semente = 11 } = {}) {
+  const fpsEfetivo = fps ?? (window.DADOS?.fps ?? 30);
   const r = rng(semente);
   const urls = Array.from({ length: 6 }, () => {
     const c = document.createElement('canvas'); c.width = c.height = tam;
@@ -32,7 +33,7 @@ function grao(pai, { forca = 0.07, tam = 220, fps = 24, semente = 11 } = {}) {
   return {
     camada,
     seek(t, f = forca) {
-      const q = Math.floor(t * fps), rr = rng(q * 7 + semente);
+      const q = Math.floor(t * fpsEfetivo), rr = rng(q * 7 + semente);
       camada.style.backgroundImage = `url(${urls[q % urls.length]})`;
       camada.style.backgroundPosition = `${Math.floor(rr() * tam)}px ${Math.floor(rr() * tam)}px`;
       camada.style.opacity = f;

@@ -108,21 +108,26 @@ ferramentas/     programas de terceiros (deep-filter), fora do git
 videos/<nome>/   um vídeo por pasta; do git só entram a cena e o briefing
 ```
 
-## Licenças de terceiros
+## Licença
+
+O código próprio deste editor é licenciado para **uso pessoal** (todos os direitos reservados). Leia [LICENSE](LICENSE).
+
+## Licenças de terceiros e assets
 
 | Item | Licença | Onde fica |
 |---|---|---|
+| Trilha `soundtrack-lofi` (autor do editor) | CC0 1.0 (Domínio Público) | `assets/soundtracks/LEIAME.md` |
 | Parakeet TDT 0.6B v3 (NVIDIA) | CC-BY-4.0, com crédito à NVIDIA | Baixado na primeira transcrição |
 | Three.js, postprocessing, Playwright | MIT, Zlib, Apache 2.0 | Instalados pelo `npm install` |
 | GSAP | Licença padrão da GSAP (gratuita) | Instalado pelo `npm install` |
 | Código do cartoon (contorno, luz, texturas) | MIT, adaptado de terceiro | `editor/motion/motor/cartoon/LICENCA-MIT.txt` |
 | Foto com profundidade (cinematic-skills) e Depth Anything V2 Small | MIT e Apache 2.0 | `editor/motion/profundidade/` |
 | Modelos 3D e luz de sala do Poly Haven | CC0 | Baixados por `baixar.mjs`; lista em `editor/motion/modelos/polyhaven/LICENCAS.md` |
-| Mãos 3D, seta do mouse (Lucide) | CC0, ISC | `editor/motion/modelos/mao/LEIAME.md` |
+| Mãos 3D, seta do mouse (Lucide) | CC0, ISC | `editor/motion/modelos/mao/LEIAME.md` e `licencas/lucide-ISC-LICENSE.txt` |
 | Fontes Archivo, Instrument Serif, JetBrains Mono, Space Grotesk | OFL | Pacotes de fonte do `npm install` |
 | DeepFilterNet | MIT/Apache 2.0 | Baixado à parte |
 | FFmpeg, Blender | GPL | Instalados à parte, não acompanham o projeto |
-| Efeitos sintetizados e Kenney | CC0 | `assets/sound-effects/LEIAME.md` |
+| Efeitos sintetizados, Kenney e Earshot | CC0 (Kenney/sintetizados), MIT + modelos CC0 (Earshot) | `assets/sound-effects/LEIAME.md` e `earshot/LEIAME.md` |
 | Sons do Mixkit e do Pixabay | Proíbem redistribuir | Nunca entram no repositório: ficam só no computador de quem baixou |
 
 ## Privacidade

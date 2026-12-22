@@ -10,9 +10,10 @@
 //   montar({ modelos: [ seta3d({ cliques: [{ t: 1.5, x: 300, y: 400 }] }) ] });
 //
 // x, y em pixels da tela (window.TELA). t = instante do contato. Tudo é função pura de t.
-// Modelos em editor/motion/modelos/mao/ (CC0, sem crédito):
-//   'b' mão com pele real (CerFriBar, blendswap.com/blend/10025)
-//   'a' mão lisa, aceita cor: pele, luva branca ou a cor da marca (SparrowHawk, blendswap.com/blend/22269)
+// Modelos em editor/motion/modelos/mao/ (CC0, sem crédito; licenças em modelos/mao/licencas/):
+//   'a' mão com gestos (toque, arraste, pinça): "Human Hands with armature", blendswap.com/blends/view/92895
+//   'b' mão com pele fotográfica: "Hands (Textured + Simple Rig)", CerFriBar, blendswap.com/blends/view/69629
+// Seta do mouse (seta3d): Lucide `mouse-pointer-2` (ISC License, modelos/mao/licencas/lucide-ISC-LICENSE.txt).
 // Os GLB saem do Blender com a ponta do indicador na origem e o dedo em +Z (scripts em modelos/mao/LEIAME.md).
 
 import { THREE, camada3d, carregarGLB, luzEstudio } from './tres.js';

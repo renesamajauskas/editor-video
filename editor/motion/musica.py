@@ -52,8 +52,7 @@ ESTILOS = {
     "vibrante": {"bpm": 100, "tom": "Eb", "progressao": "vi-IV-I-V", "swing": 0.52, "caixa": "palma",
                  "brilho": 1.3, "pad": 0.04, "vinil": 0.4, "chimbal": 0.45},
 }
-VARIACAO_MAXIMA = 0        # andamento fixo: a música não estica para caber na edição (a edição cai na grade)
-DISTANCIA_ANCORA = 3.5     # segundos mínimos entre dois momentos fortes usados para ajustar a grade
+DISTANCIA_ANCORA = 3.5     # segundos mínimos entre dois momentos fortes usados para alinhar a primeira âncora
 
 
 def hz(midi):
@@ -91,29 +90,13 @@ def montar_grade(fortes, duracao, bpm):
     if not ancoras:
         ancoras = [0.0]
 
-    # Antes da primeira âncora: período constante, com a âncora num 1º tempo de compasso.
+    # Grade de andamento fixo ancorada no primeiro momento forte (1º tempo de compasso).
     a0 = ancoras[0]
     antes = int(np.ceil(a0 / p / 4)) * 4
     batidas = [a0 - k * p for k in range(antes, 0, -1)]
-    ultima = a0
-    for a in ancoras[1:]:
-        gap = a - ultima
-        melhor = None
-        for n in range(max(1, int(gap / p * 0.85)), int(gap / p * 1.15) + 2):
-            desvio = abs(gap / n - p) / p
-            if desvio > VARIACAO_MAXIMA + 1e-6:
-                continue
-            custo = desvio + (0 if n % 4 == 0 else 0.03 if n % 2 == 0 else 0.06)
-            if melhor is None or custo < melhor[0]:
-                melhor = (custo, n)
-        if melhor is None:      # não cabe sem distorcer o andamento: ignora esta âncora
-            continue
-        n = melhor[1]
-        batidas += [ultima + gap * k / n for k in range(n)]
-        ultima = a
     k = 0
-    while ultima + k * p < duracao + 4 * p:
-        batidas.append(ultima + k * p)
+    while a0 + k * p < duracao + 4 * p:
+        batidas.append(a0 + k * p)
         k += 1
     while len(batidas) % 4:
         batidas.append(batidas[-1] + p)
@@ -331,7 +314,6 @@ def gerar(info, destino_wav, destino_grade, estilo="lofi", semente=7):
                 somar(efeitos, estalo, t, 0.03 * est["vinil"] * r.uniform(0.2, 1), pan=r.uniform(-0.6, 0.6))
 
     # "Bombeamento" leve da harmonia a cada bumbo (sidechain), mistura, tom de fita e limite.
-    tt = np.arange(total) / SR
     bomba = np.ones(total, np.float32)
     for tb in bumbos:
         i = int(tb * SR)

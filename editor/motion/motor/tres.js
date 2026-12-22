@@ -27,8 +27,9 @@ export function carregarGLB(url) {
 }
 
 // fundo: cor (string) ou null (transparente, por cima do vídeo/papel). entrada/saida: segundos de fade.
+// tom: 'neutral' (fiel à cor), 'aces' (fílmico) ou false/'nenhum' (sem tone mapping).
 // montar devolve atualizar(t); o modelo também expõe projetar(obj) -> {x, y} na tela (para rótulos em DOM).
-export function camada3d({ ini = 0, fim = 1e9, montar, fundo = null, fov = 32, entrada = 0.25, saida = 0.25 }) {
+export function camada3d({ ini = 0, fim = 1e9, montar, fundo = null, fov = 32, entrada = 0.25, saida = 0.25, tom = 'neutral' }) {
   const { w: W, h: H } = window.TELA ?? { w: 1080, h: 1920 };
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
@@ -38,7 +39,9 @@ export function camada3d({ ini = 0, fim = 1e9, montar, fundo = null, fov = 32, e
   renderer.setPixelRatio(1);
   renderer.setSize(W, H, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = tom === false || tom === 'nenhum' ? THREE.NoToneMapping
+    : tom === 'aces' || tom === true ? THREE.ACESFilmicToneMapping
+    : THREE.NeutralToneMapping;
   const cena = new THREE.Scene();
   if (fundo) cena.background = new THREE.Color(fundo);
   const camera = new THREE.PerspectiveCamera(fov, W / H, 0.1, 200);

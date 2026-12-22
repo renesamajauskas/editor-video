@@ -1,0 +1,49 @@
+{
+  "click": "click.wav",
+  "tick": [
+    "tick-1.wav",
+    "tick-2.wav"
+  ],
+  "tecla": "tecla.wav",
+  "tecla_solta": [
+    "tecla_solta-1.wav",
+    "tecla_solta-2.wav"
+  ],
+  "troca_sopro": "troca_sopro.wav",
+  "chicote": [
+    "chicote-1.wav",
+    "chicote-2.wav"
+  ],
+  "swoosh_curto": [
+    "swoosh_curto-1.wav",
+    "swoosh_curto-2.wav"
+  ],
+  "thump": "thump.wav",
+  "impacto_titulo": [
+    "impacto_titulo-1.wav",
+    "impacto_titulo-2.wav"
+  ],
+  "glitch": [
+    "glitch-1.wav",
+    "glitch-2.wav"
+  ],
+  "check": [
+    "check-1.wav",
+    "check-2.wav",
+    "check-3.wav"
+  ],
+  "obturador": "obturador.wav",
+  "dinheiro": "dinheiro.wav",
+  "bater_porta": [
+    "bater_porta-1.wav",
+    "bater_porta-2.wav"
+  ],
+  "porta_batendo": "porta_batendo.wav",
+  "passos": "passos.wav",
+  "digitacao": [
+    "digitacao-1.wav",
+    "digitacao-2.wav"
+  ],
+  "aplausos": "aplausos.wav",
+  "brasa": "brasa.wav"
+}

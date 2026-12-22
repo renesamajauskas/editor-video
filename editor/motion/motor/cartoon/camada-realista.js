@@ -37,7 +37,8 @@ export function cartaoRealista({ altura = 1.75, desenhar, proprio = 0.5, contral
   mesh.castShadow = true; mesh.receiveShadow = false; mesh.userData.boneco = true;
   let ultimo = null;
   mesh.userData.pintar = (t, camera) => {
-    const k = Math.floor(t * 30 + 1e-6);
+    const fps = window.DADOS?.fps ?? 30;
+    const k = Math.floor(t * fps + 1e-6);
     if (k !== ultimo) { ultimo = k; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1200, 2000); g.setTransform(2, 0, 0, 2, 0, 0); desenhar(g, t);
       const b = contraluz?.(t);
       if (b?.forca > 0.01) { // faixa logo por dentro do contorno: entre a silhueta deslocada 13 e 25 px; as de 36 e 60 px tiram braço e perna, que são finos

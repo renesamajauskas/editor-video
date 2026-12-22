@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from fractions import Fraction
 from pathlib import Path
 
 import desempenho
@@ -38,6 +39,11 @@ SILENCIO_MINIMO_PADRAO = 0.5   # segundos sem fala para considerar silêncio
 MARGEM_PADRAO = 0.15           # segundos de silêncio mantidos ao redor da fala
 DURACAO_MINIMA_TRECHO = 0.02   # trechos menores que isso são ignorados
 FADE_EMENDA = 0.01             # segundos de fade de áudio nas emendas entre trechos
+TRANSFERENCIAS_HDR = {"arib-std-b67", "smpte2084"}
+FILTRO_HDR_PARA_SDR = (
+    "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
+    "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+)
 
 
 def listar_videos(entradas):
@@ -129,34 +135,106 @@ def ajustar_transcricao(dados, cortes, duracao_nova):
     }
 
 
-def montar_filtro(trechos):
-    """Monta o filtro do FFmpeg que recorta cada trecho e os concatena."""
+def sondar_video(video):
+    """Retorna (fps: Fraction, eh_hdr: bool) do stream de vídeo."""
+    comando = [
+        "ffprobe", "-v", "error", "-select_streams", "v:0",
+        "-show_entries", "stream=avg_frame_rate,r_frame_rate,color_transfer",
+        "-of", "json", str(video),
+    ]
+    resultado = subprocess.run(comando, capture_output=True, text=True)
+    fps = Fraction(30, 1)
+    hdr = False
+    if resultado.returncode == 0:
+        streams = json.loads(resultado.stdout).get("streams") or []
+        if streams:
+            st = streams[0]
+            for chave in ("avg_frame_rate", "r_frame_rate"):
+                bruto = st.get(chave, "")
+                if bruto and bruto != "0/0":
+                    try:
+                        cand = Fraction(bruto)
+                        if 10 <= float(cand) <= 120:
+                            fps = cand
+                            break
+                    except ValueError:
+                        pass
+            hdr = (st.get("color_transfer") or "").strip().lower() in TRANSFERENCIAS_HDR
+    return fps, hdr
+
+
+def alinhar_trechos_a_quadro(trechos, fps):
+    """Converte trechos [(ini, fim)] em segundos para quadros inteiros [(f_ini, f_fim)]."""
+    taxa = float(fps)
+    quadros = []
+    for inicio, fim in trechos:
+        f_ini = max(0, int(round(inicio * taxa)))
+        f_fim = max(f_ini + 1, int(round(fim * taxa)))
+        if quadros and f_ini < quadros[-1][1]:
+            f_ini = quadros[-1][1]
+        if f_fim > f_ini:
+            quadros.append((f_ini, f_fim))
+    return quadros
+
+
+def montar_filtro(trechos, fps=None, hdr=False):
+    """Monta o filtro do FFmpeg que recorta cada trecho e os concatena.
+
+    Quando `fps` é informado, normaliza VFR e recorta vídeo em quadros inteiros (start_frame/end_frame)
+    com áudio no instante exato correspondente (f / fps), evitando deriva de 1 quadro por emenda.
+    """
     partes = []
-    for i, (inicio, fim) in enumerate(trechos):
-        # fade curto nas pontas do áudio de cada trecho evita estalos nas emendas
-        fade = min(FADE_EMENDA, (fim - inicio) / 2)
-        partes.append(
-            f"[0:v]trim=start={inicio:.3f}:end={fim:.3f},setpts=PTS-STARTPTS[v{i}];"
-            f"[0:a]atrim=start={inicio:.3f}:end={fim:.3f},asetpts=PTS-STARTPTS,"
-            f"afade=t=in:d={fade:.3f},afade=t=out:st={fim - inicio - fade:.3f}:d={fade:.3f}[a{i}];"
-        )
-    entradas = "".join(f"[v{i}][a{i}]" for i in range(len(trechos)))
-    partes.append(f"{entradas}concat=n={len(trechos)}:v=1:a=1[v][a]")
+    n = len(trechos)
+    if fps is not None:
+        quadros = alinhar_trechos_a_quadro(trechos, fps)
+        n = len(quadros)
+        fps_txt = f"{fps.numerator}/{fps.denominator}"
+        pre_v = f"fps={fps_txt},setpts=PTS-STARTPTS"
+        if hdr:
+            pre_v += f",{FILTRO_HDR_PARA_SDR}"
+        split_v = f",split={n}" + "".join(f"[s{i}]" for i in range(n)) if n > 1 else "[s0]"
+        split_a = f"asplit={n}" + "".join(f"[b{i}]" for i in range(n)) if n > 1 else "anull[b0]"
+        partes.append(f"[0:v]{pre_v}{split_v};")
+        partes.append(f"[0:a]{split_a};")
+        taxa = float(fps)
+        for i, (f_ini, f_fim) in enumerate(quadros):
+            t_ini, t_fim = f_ini / taxa, f_fim / taxa
+            dur = t_fim - t_ini
+            fade = min(FADE_EMENDA, dur / 2)
+            partes.append(
+                f"[s{i}]trim=start_frame={f_ini}:end_frame={f_fim},setpts=PTS-STARTPTS[v{i}];"
+                f"[b{i}]atrim=start={t_ini:.6f}:end={t_fim:.6f},asetpts=PTS-STARTPTS,"
+                f"afade=t=in:d={fade:.4f},afade=t=out:st={max(0.0, dur - fade):.4f}:d={fade:.4f}[a{i}];"
+            )
+    else:
+        for i, (inicio, fim) in enumerate(trechos):
+            dur = fim - inicio
+            fade = min(FADE_EMENDA, dur / 2)
+            partes.append(
+                f"[0:v]trim=start={inicio:.3f}:end={fim:.3f},setpts=PTS-STARTPTS[v{i}];"
+                f"[0:a]atrim=start={inicio:.3f}:end={fim:.3f},asetpts=PTS-STARTPTS,"
+                f"afade=t=in:d={fade:.4f},afade=t=out:st={max(0.0, dur - fade):.4f}:d={fade:.4f}[a{i}];"
+            )
+    entradas = "".join(f"[v{i}][a{i}]" for i in range(n))
+    partes.append(f"{entradas}concat=n={n}:v=1:a=1[vc][a];[vc]{desempenho.FILTRO_COR_BT709}[v]")
     return "\n".join(partes)
 
 
 def cortar_video(video, trechos, destino):
     """Gera o vídeo contendo apenas os trechos mantidos. Retorna True em caso de sucesso."""
+    fps, hdr = sondar_video(video)
+    if hdr:
+        print("  Vídeo HDR detectado: convertendo para SDR (BT.709).")
     with tempfile.TemporaryDirectory() as pasta_tmp:
         script = Path(pasta_tmp) / "filtro.txt"
-        script.write_text(montar_filtro(trechos), encoding="utf-8")
+        script.write_text(montar_filtro(trechos, fps=fps, hdr=hdr), encoding="utf-8")
         comando = [
             "ffmpeg", "-y", "-v", "error", "-stats",
             "-i", str(video),
             "-/filter_complex", str(script),
             "-map", "[v]", "-map", "[a]",
             *desempenho.flags_video("intermediario"),
-            "-c:a", "aac", "-b:a", "192k",
+            *desempenho.flags_audio("intermediario"),
             "-movflags", "+faststart",
             str(destino),
         ]

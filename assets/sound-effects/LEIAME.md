@@ -28,6 +28,7 @@ igualado sozinho. A licença continua valendo: registre a origem na tabela de do
 | Pasta | Origem | Licença |
 |---|---|---|
 | `codigo/` | sintetizados em `editor/motion/sfx.mjs` | nossos, sem restrição |
+| `earshot/` | renderizados com [Leonxlnx/earshot](https://github.com/Leonxlnx/earshot) v1.0.0 | livre para uso comercial e redistribuição sem atribuição (MIT / modelos de gravações CC0) |
 | `kenney-*/` | pacotes de áudio de kenney.nl | CC0 (domínio público, sem atribuição) |
 | `mixkit/` | mixkit.co, arquivo por arquivo | Mixkit Sound Effects Free License: uso comercial em vídeo, sem atribuição; não pode redistribuir os arquivos soltos, como banco de sons, nem dentro de uma ferramenta ou template |
 | `pixabay/` | pixabay.com, arquivo por arquivo | Pixabay Content License: uso comercial, sem atribuição; não pode vender o som sozinho |
@@ -41,13 +42,14 @@ igualado sozinho. A licença continua valendo: registre a origem na tabela de do
   (de onde veio, a licença e a data), para dar para provar a origem se alguém perguntar.
 - A pasta não vai para nenhum lugar público: as licenças do Mixkit e do Pixabay não permitem
   redistribuir os arquivos soltos. Se este kit de edição for compartilhado como ferramenta, vão só
-  `codigo/` e `kenney-*/` (CC0); `mixkit/` e `pixabay/` ficam de fora.
+  `codigo/`, `earshot/` e `kenney-*/` (livres para redistribuição); `mixkit/` e `pixabay/` ficam de fora.
 
 ## O que tem em cada pasta
 
 | Pasta | Sons | Destaques |
 |---|---|---|
 | `codigo/` | 61 | check, buzina de erro, laser, tiro, explosão, queda de desenho, boing, trombone triste, suspense, plim, grilos, fita voltando, aplausos, pop afinado, notas de subida e queda, virada, conclusão, trocas (sopro e notas), dinheiro, moedas, coração, batidas na porta, porta batendo, passos, TV fora do ar, glitch, ding, sucesso, festa, erro, tic-tac, obturador, digitação, sino, boom, riser, tambor |
+| `earshot/` | 29 (19 nomes) | pacote curado pronto para distribuição (`nomes.json` carregado automaticamente): click, tick, tecla, tecla_solta, troca_sopro, chicote, swoosh_curto, thump, impacto_titulo, glitch, check (3 variações), obturador, dinheiro, bater_porta, porta_batendo, passos, digitação (2 variações), aplausos e brasa. Instalação do `earshot` completo é opcional: ver `earshot/LEIAME.md` |
 | `kenney-impact-sounds/` | 130 | `footstep_*` (carpete, concreto, grama, neve, madeira), `impactWood_*`, `impactMetal_*`, `impactGlass_*`, `impactBell_*`, `impactPunch_*`, `impactPlate_*` |
 | `kenney-rpg-audio/` | 50 | `doorOpen_*`, `doorClose_*`, `footstep*`, `handleCoins*`, `bookFlip*`, `chop`, `creak*`, `drawKnife*`, `metalClick` |
 | `kenney-interface-sounds/` | 100 | `click_*`, `confirmation_*`, `error_*`, `glitch_*`, `open_*`, `close_*`, `drop_*`, `bong_*`, `toggle_*`, `switch_*` |

@@ -47,7 +47,7 @@ VOLUME_PADRAO = -8.0           # dB abaixo da voz, nas pausas
 ENTRADA = 1.5                  # segundos de fade-in
 SAIDA = 3.0                    # segundos de fade-out
 EQUALIZACAO = "highpass=f=60,equalizer=f=2000:t=q:w=0.7:g=-3"
-DUCKING = "sidechaincompress=threshold=0.04:ratio=2:attack=30:release=600:makeup=1"
+DUCKING = "sidechaincompress=threshold=0.04:ratio=4:attack=30:release=600:makeup=1"
 TAXA = 48000
 
 
@@ -119,9 +119,9 @@ def processar(video, args):
                     f":measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}"
                     f":offset={m['target_offset']}:linear=true")
         audio.rodar(["ffmpeg", "-y", "-v", "error", "-i", str(mistura), "-af",
-                     f"{loudnorm},aresample={TAXA},alimiter=limit=0.89", "-c:a", "pcm_s16le", str(final)])
+                     f"{loudnorm},aresample={TAXA},alimiter=limit=0.89:level=false", "-c:a", "pcm_s16le", str(final)])
         print("  Colocando o áudio no vídeo...")
-        audio.juntar(video, final, destino, args.limite)
+        audio.juntar(video, final, destino, args.limite, final=True)
     print(f"  -> {destino}")
 
 

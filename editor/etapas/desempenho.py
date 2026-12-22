@@ -114,6 +114,24 @@ def codificador_video():
     return "libx264"
 
 
+TAGS_COR_BT709 = [
+    "-colorspace", "bt709",
+    "-color_primaries", "bt709",
+    "-color_trc", "bt709",
+    "-color_range", "tv",
+]
+FILTRO_COR_BT709 = "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"
+
+
+def flags_audio(perfil="intermediario"):
+    """Argumentos de áudio para o FFmpeg: sem perda (ALAC, bit-exact com PCM no MP4) nos
+    intermediários e AAC 192k somente na entrega final e em prévias.
+    """
+    if perfil == "intermediario":
+        return ["-c:a", "alac"]
+    return ["-c:a", "aac", "-b:a", "192k"]
+
+
 def flags_video(perfil="intermediario", crf=None, preset=None):
     """Argumentos de vídeo para o FFmpeg adaptados ao computador e ao tipo de etapa.
 
@@ -125,7 +143,7 @@ def flags_video(perfil="intermediario", crf=None, preset=None):
     # Se o usuário pediu um preset específico do x264, respeita na CPU.
     if preset:
         qualidade = crf if crf is not None else (17 if perfil == "intermediario" else 18)
-        return ["-c:v", "libx264", "-crf", str(qualidade), "-preset", str(preset), "-pix_fmt", "yuv420p"]
+        return ["-c:v", "libx264", "-crf", str(qualidade), "-preset", str(preset), "-pix_fmt", "yuv420p", *TAGS_COR_BT709]
 
     cod = codificador_video()
     if cod == "h264_nvenc":
@@ -135,33 +153,38 @@ def flags_video(perfil="intermediario", crf=None, preset=None):
             cq, p = (crf if crf is not None else 19), "p3"
         else:
             cq, p = (crf if crf is not None else 18), "p5"
-        return ["-c:v", "h264_nvenc", "-preset", p, "-rc", "vbr", "-cq", str(cq), "-b:v", "0", "-pix_fmt", "yuv420p"]
+        return ["-c:v", "h264_nvenc", "-preset", p, "-rc", "vbr", "-cq", str(cq), "-b:v", "0", "-pix_fmt", "yuv420p", *TAGS_COR_BT709]
 
     if cod == "h264_videotoolbox":
-        qv = {"intermediario": 72, "final": 68, "previa": 65}.get(perfil, 68)
-        return ["-c:v", "h264_videotoolbox", "-q:v", str(qv), "-pix_fmt", "yuv420p"]
+        # No macOS, entrega final usa libx264 (melhor controle de bitrate/qualidade que VideoToolbox q68);
+        # VideoToolbox fica para intermediários e prévias.
+        if perfil == "final":
+            return ["-c:v", "libx264", "-crf", str(crf if crf is not None else 18), "-preset", "fast", "-pix_fmt", "yuv420p", *TAGS_COR_BT709]
+        qv = {"intermediario": 72, "previa": 65}.get(perfil, 70)
+        return ["-c:v", "h264_videotoolbox", "-q:v", str(qv), "-pix_fmt", "yuv420p", *TAGS_COR_BT709]
 
     if cod == "h264_qsv":
         gq = crf if crf is not None else (17 if perfil == "intermediario" else 18)
-        return ["-c:v", "h264_qsv", "-preset", "fast", "-global_quality", str(gq), "-pix_fmt", "nv12"]
+        return ["-c:v", "h264_qsv", "-preset", "fast", "-global_quality", str(gq), "-pix_fmt", "nv12", *TAGS_COR_BT709]
 
     # CPU (libx264): rápido e previsível em qualquer computador
     if perfil == "intermediario":
-        return ["-c:v", "libx264", "-crf", str(crf if crf is not None else 17), "-preset", "veryfast", "-pix_fmt", "yuv420p"]
+        return ["-c:v", "libx264", "-crf", str(crf if crf is not None else 17), "-preset", "veryfast", "-pix_fmt", "yuv420p", *TAGS_COR_BT709]
     if perfil == "previa":
-        return ["-c:v", "libx264", "-crf", str(crf if crf is not None else 18), "-preset", "veryfast", "-pix_fmt", "yuv420p"]
-    return ["-c:v", "libx264", "-crf", str(crf if crf is not None else 18), "-preset", "fast", "-pix_fmt", "yuv420p"]
+        return ["-c:v", "libx264", "-crf", str(crf if crf is not None else 18), "-preset", "veryfast", "-pix_fmt", "yuv420p", *TAGS_COR_BT709]
+    return ["-c:v", "libx264", "-crf", str(crf if crf is not None else 18), "-preset", "fast", "-pix_fmt", "yuv420p", *TAGS_COR_BT709]
 
 
 def processos_render():
     """Quantidade ideal de navegadores em paralelo no render.mjs para este computador.
 
-    Equilibra memória RAM disponível (reserva ~3 GB para o sistema e ~3 GB por processo
-    Chromium + WebGL + FFmpeg) com a metade das threads da CPU, entre 1 e 12.
+    Equilibra memória RAM disponível (reserva ~2 GB para o sistema e ~2,2 GB por processo
+    Chromium + WebGL + FFmpeg, permitindo 2 processos em máquinas de 8 GB) com a metade
+    das threads da CPU, entre 1 e 12.
     """
     cpus = nucleos_cpu()
     ram = memoria_ram_gb()
-    limite_ram = max(1, int((ram - 3.0) // 3.0))
+    limite_ram = max(1, int((ram - 2.0) // 2.2))
     limite_cpu = max(1, cpus // 2)
     return max(1, min(12, limite_cpu, limite_ram))
 

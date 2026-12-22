@@ -456,10 +456,22 @@ def escolher_relatorio(video, args):
         return None
     if args.relatorio:
         return Path(args.relatorio)
-    for pasta in (video.parent, pastas.pasta(pastas.nome_do_video(video), pastas.SUAVIZADOS)):
-        if (pasta / NOME_RELATORIO).is_file():
-            return pasta / NOME_RELATORIO
+    nome = pastas.nome_do_video(video)
+    if (video.parent / NOME_RELATORIO).is_file():
+        return video.parent / NOME_RELATORIO
+    suavizados = pastas.pasta(nome, pastas.SUAVIZADOS)
+    if (suavizados / f"{nome}.mp4").is_file() and (suavizados / NOME_RELATORIO).is_file():
+        return suavizados / NOME_RELATORIO
     return None
+
+
+def codec_audio(video):
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name",
+         "-of", "csv=p=0", str(video)],
+        capture_output=True, text=True,
+    )
+    return r.stdout.strip().lower()
 
 
 def renderizar(video, ass, destino, args):
@@ -468,10 +480,13 @@ def renderizar(video, ass, destino, args):
     filtro = f"ass={ass.name}"
     if identidade.copiar_fontes(ass.parent / "_fontes"):     # fonte da marca, sem precisar instalar
         filtro += ":fontsdir=_fontes"
+    filtro += f",{desempenho.FILTRO_COR_BT709}"
     perfil = "previa" if args.limite else "final"
     comando = ["ffmpeg", "-y", "-v", "error", "-stats", "-i", str(video.resolve()),
                "-vf", filtro, *desempenho.flags_video(perfil, crf=args.crf, preset=args.preset)]
-    comando += ["-c:a", "copy"] if tem_audio(video) else []
+    if tem_audio(video):
+        # Intermediários vêm em ALAC/PCM sem perda: codifica para AAC 192k pela primeira e única vez no final.
+        comando += ["-c:a", "copy"] if codec_audio(video) == "aac" else desempenho.flags_audio(perfil)
     if args.limite:
         comando += ["-t", str(args.limite)]
     comando += ["-movflags", "+faststart", str(destino.resolve())]
@@ -517,10 +532,11 @@ def processar(video, args):
         emendas = legenda.ler_emendas(relatorio)
         palavras = legenda.remapear(palavras, emendas)
         print(f"  Tempos remapeados para o vídeo suavizado ({len(emendas)} emenda(s), {relatorio})")
-    if relatorio and video.parent == pastas.pasta(nome, pastas.RITMO):
+    if not args.sem_ritmo and video.parent == pastas.pasta(nome, pastas.RITMO):
         relatorio_ritmo = video.parent / pastas.NOME_RELATORIO_RITMO
-        palavras = legenda.remapear_ritmo(palavras, relatorio_ritmo)
-        print(f"  Tempos remapeados para o ritmo ajustado ({relatorio_ritmo})")
+        if relatorio_ritmo.is_file():
+            palavras = legenda.remapear_ritmo(palavras, relatorio_ritmo)
+            print(f"  Tempos remapeados para o ritmo ajustado ({relatorio_ritmo})")
     for i, p in enumerate(palavras):
         p["indice"] = i
 

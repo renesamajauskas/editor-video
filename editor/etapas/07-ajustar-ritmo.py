@@ -45,6 +45,7 @@ from fractions import Fraction
 from pathlib import Path
 
 import desempenho
+import fala
 import pastas
 
 RITMO = pastas.RITMO
@@ -86,7 +87,11 @@ audio = _carregar("06-tratar-audio.py", "tratar_audio")
 # ----------------------------------------------------------------------------------------
 
 def letras(palavra):
-    return len(re.sub(r"[\W_]", "", palavra))
+    """Conta letras faladas, expandindo números e '%' por extenso em vez de contar cada dígito como 1 letra."""
+    texto = re.sub(r"(?<=\d)\.(?=\d{3})", "", palavra)
+    texto = texto.replace("%", " por cento")
+    texto = re.sub(r"\d+", lambda m: f" {fala.por_extenso(int(m.group()))} ", texto)
+    return len(re.sub(r"[\W_\d]", "", texto))
 
 
 def montar_trechos(palavras):
@@ -220,6 +225,7 @@ def filtro(pecas, fps, rotulo):
         texto = (f"concat=n={n}:v=1:a=1[vc][a];[vc]drawtext=fontfile='{FONTE}':text='{rotulo}':fontsize=h/20:"
                  f"fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=14:x=w*0.04:y=h*0.04[v]")
     linhas.append(junta + texto)
+    linhas.append(f"[v]{desempenho.FILTRO_COR_BT709}[vf]")
     return ";\n".join(linhas)
 
 
@@ -229,8 +235,8 @@ def renderizar(video, pecas, janela, destino, fps, rotulo, crf):
         script = Path(pasta_tmp) / "filtro.txt"
         script.write_text(filtro(pecas, fps, rotulo), encoding="utf-8")
         audio.rodar(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-/filter_complex", str(script),
-                     "-map", "[v]", "-map", "[a]", *desempenho.flags_video("intermediario", crf=crf),
-                     "-c:a", "aac", "-b:a", "192k", "-shortest",
+                     "-map", "[vf]", "-map", "[a]", *desempenho.flags_video("intermediario", crf=crf),
+                     *desempenho.flags_audio("intermediario"), "-shortest",
                      "-movflags", "+faststart", str(destino)])
 
 

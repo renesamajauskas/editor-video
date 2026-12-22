@@ -34,7 +34,7 @@
 
 import { chromium } from 'playwright';
 import { spawn, spawnSync } from 'node:child_process';
-import { createReadStream, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { availableParallelism, tmpdir, totalmem } from 'node:os';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
@@ -46,13 +46,22 @@ const opcao = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args
 if (!args[0] || args[0].startsWith('--')) { console.error('Uso: node editor/motion/render.mjs <cena.html> [opções]'); process.exit(1); }
 const pagina = resolve(args[0]);
 const pastaCena = dirname(pagina);
+// Aviso claro quando uma cena usa Three.js/GSAP/postprocessing sem node_modules instalado.
+if (existsSync(pagina)) {
+  const htmlCena = readFileSync(pagina, 'utf8');
+  const nodeMods = join(MOTION, '..', 'node_modules');
+  if (/(node_modules\/|gsap-ponte\.js|importmap)/.test(htmlCena) && !existsSync(nodeMods)) {
+    console.error(`[erro] Esta cena depende de pacotes Node (Three.js/GSAP/postprocessing), mas ${nodeMods} não existe.\n       Rode: cd editor && npm install`);
+    process.exit(1);
+  }
+}
 const quadros = opcao('quadros')?.split(',').map(Number);
 const idxGuias = args.indexOf('--guias');
 const temGuias = idxGuias >= 0;
 const formatoGuiasArg = temGuias && args[idxGuias + 1] && !args[idxGuias + 1].startsWith('--') ? args[idxGuias + 1] : null;
 const cpus = availableParallelism();
 const ramGb = totalmem() / 1073741824;
-const padraoProcessos = Math.max(1, Math.min(12, Math.floor(cpus / 2), Math.floor((ramGb - 3) / 3)));
+const padraoProcessos = Math.max(1, Math.min(12, Math.floor(cpus / 2), Math.floor((ramGb - 2) / 2.2)));
 const processos = Number(opcao('processos', padraoProcessos));
 // Faixas que a interface de cada rede cobre: tabela ZONAS do legenda.js (fonte única, também lida pelo editor em Python).
 const ZONAS = (() => {
@@ -79,18 +88,28 @@ function testarCodificador(nome) {
   return r.status === 0;
 }
 
+const TAGS_BT709 = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
+
+function temFiltroDrawtext() {
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8', timeout: 10000 });
+  return r.status === 0 && /\bdrawtext\b/.test(r.stdout || '');
+}
+
 // Codificador FFmpeg adaptativo: usa GPU dedicada quando supera a CPU (NVIDIA NVENC ou Apple VideoToolbox);
-// caso contrário usa libx264 veryfast (CRF 16) com threads limitadas para não competir com o Chromium.
-function escolherCodificador(threads) {
+// no macOS, render completo (final) usa libx264 CRF 18 para fidelidade superior ao VideoToolbox.
+function escolherCodificador(threads, ehPrevia = false) {
   const forcado = (process.env.MOTION_CODIFICADOR || process.env.EDITOR_CODIFICADOR || 'auto').trim().toLowerCase();
-  const nvenc = () => ({ nome: 'h264_nvenc (GPU NVIDIA)', args: ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '17', '-b:v', '0', '-pix_fmt', 'yuv420p'] });
-  const vt = () => ({ nome: 'h264_videotoolbox (GPU Apple)', args: ['-c:v', 'h264_videotoolbox', '-q:v', '70', '-pix_fmt', 'yuv420p'] });
-  const cpu = (preset = 'veryfast') => ({ nome: `libx264 (${preset}, ${threads} thread(s)/parte)`, args: ['-c:v', 'libx264', '-preset', preset, '-crf', '16', '-threads', String(threads), '-pix_fmt', 'yuv420p'] });
-  if (['cpu', 'libx264', 'x264'].includes(forcado)) return cpu();
+  const nvenc = () => ({ nome: 'h264_nvenc (GPU NVIDIA)', args: ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '17', '-b:v', '0', '-pix_fmt', 'yuv420p', ...TAGS_BT709] });
+  const vt = () => ({ nome: 'h264_videotoolbox (GPU Apple)', args: ['-c:v', 'h264_videotoolbox', '-q:v', '70', '-pix_fmt', 'yuv420p', ...TAGS_BT709] });
+  const cpu = (preset = 'veryfast', crf = '16') => ({ nome: `libx264 (${preset}, CRF ${crf}, ${threads} thread(s)/parte)`, args: ['-c:v', 'libx264', '-preset', preset, '-crf', crf, '-threads', String(threads), '-pix_fmt', 'yuv420p', ...TAGS_BT709] });
+  if (['cpu', 'libx264', 'x264'].includes(forcado)) return cpu(ehPrevia ? 'veryfast' : 'fast', ehPrevia ? '18' : '16');
   if (['nvenc', 'h264_nvenc'].includes(forcado) && testarCodificador('h264_nvenc')) return nvenc();
   if (['videotoolbox', 'h264_videotoolbox'].includes(forcado) && testarCodificador('h264_videotoolbox')) return vt();
-  if (process.platform === 'darwin' && testarCodificador('h264_videotoolbox')) return vt();
-  if (process.platform !== 'darwin' && testarCodificador('h264_nvenc')) return nvenc();
+  if (process.platform === 'darwin') {
+    if (ehPrevia && testarCodificador('h264_videotoolbox')) return vt();
+    return cpu('fast', '18');
+  }
+  if (testarCodificador('h264_nvenc')) return nvenc();
   return cpu();
 }
 
@@ -124,6 +143,8 @@ async function abrir(browser) {
   page.on('console', (m) => m.type() === 'error' && console.error('  [página] ' + m.text()));
   if (opcao('luz-real')) await page.addInitScript((x) => { window.LUZ_REAL = x; }, urlDe(resolve(opcao('luz-real'))));   // cenário calculado no Blender: editor/motion/luz-real/LEIAME.md
   await page.goto(urlDe(pagina));
+  // Determinismo: pausa animações e transições CSS durante captura quadro a quadro.
+  await page.addStyleTag({ content: '*, *::before, *::after { animation-play-state: paused !important; transition: none !important; }' });
   await page.evaluate(async () => { await document.fonts.ready; await window.PRONTO; });   // PRONTO: cenas 3D (modelos carregando)
   return page;
 }
@@ -315,8 +336,12 @@ try {
     const colunas = Number(opcao('colunas', Math.min(4, quadros.length)));
     const linhas = Math.ceil(quadros.length / colunas);
     const saida = resolve(opcao('saida', join(pastaCena, 'folha.jpg')));
+    const usarNumero = !args.includes('--sem-numero') && temFiltroDrawtext();
+    if (!args.includes('--sem-numero') && !usarNumero) {
+      console.log('  [aviso] FFmpeg sem filtro drawtext: gerando folha sem numeração');
+    }
     ffmpeg(['-framerate', '1', '-i', join(tmp, 'q_%03d.png'), '-vf',
-      `scale=${Math.round(TELA.w / 2.5)}:-1,${args.includes('--sem-numero') ? '' : "drawtext=text='%{n}':x=12:y=12:fontsize=28:fontcolor=yellow:box=1:boxcolor=black,"}tile=${colunas}x${linhas}:padding=6`,
+      `scale=${Math.round(TELA.w / 2.5)}:-1,${usarNumero ? "drawtext=text='%{n}':x=12:y=12:fontsize=28:fontcolor=yellow:box=1:boxcolor=black," : ''}tile=${colunas}x${linhas}:padding=6`,
       '-frames:v', '1', '-q:v', '3', saida]);
     console.log(`  ${quadros.length} quadro(s) -> ${saida}`);
     // QA automático de movimento (gestos.js + gsap-ponte.js):
@@ -365,7 +390,7 @@ try {
     // fila) renderiza um bloco contínuo de quadros num .mp4 só de vídeo.
     const n = Math.max(1, Math.min(processos, Math.ceil(total / 30)));
     const threadsFf = Math.max(1, Math.min(3, Math.floor(cpus / (n * 2))));
-    const cod = escolherCodificador(threadsFf);
+    const cod = escolherCodificador(threadsFf, Boolean(trecho));
     console.log(`  Perfil: ${ramGb.toFixed(1)} GB RAM, ${cpus} threads -> ${n} processo(s), ${cod.nome}`);
     console.log(`  Renderizando ${total} quadros em ${n} processo(s)...`);
     const t0 = Date.now();
@@ -377,6 +402,7 @@ try {
       const pg = p === 0 ? page : await abrir(nav);
       await pg.setViewportSize({ width: TELA.w, height: TELA.h });
       const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-',
+        '-vf', 'scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv',
         ...cod.args, '-r', String(fps), join(tmp, `parte_${p}.mp4`)],
       { stdio: ['pipe', 'inherit', 'inherit'] });
       const fechou = new Promise((r) => ff.on('close', r));
@@ -389,8 +415,23 @@ try {
       if ((await fechou) !== 0) throw new Error(`o FFmpeg falhou ao codificar a parte ${p}`);
     }));
 
+    // Verificação opcional de loop (--verificar-loop): compara primeiro e último quadro via FFmpeg PSNR/diff.
+    if (args.includes('--verificar-loop')) {
+      const f0 = join(tmp, 'loop_inicio.png'), f1 = join(tmp, 'loop_fim.png');
+      writeFileSync(f0, await pintar(page, inicio, DADOS.video ? join(tmp, 'v_00001.jpg') : null, false));
+      writeFileSync(f1, await pintar(page, fim, DADOS.video ? join(tmp, `v_${String(total).padStart(5, '0')}.jpg`) : null, false));
+      const rLoop = spawnSync('ffmpeg', ['-v', 'info', '-i', f0, '-i', f1,
+        '-lavfi', 'blend=all_mode=difference,signalstats', '-f', 'null', '-'], { encoding: 'utf8' });
+      const yMax = (rLoop.stderr || '').match(/YMAX:\s*(\d+)/);
+      const yAvg = (rLoop.stderr || '').match(/YAVG:\s*([\d.]+)/);
+      if (yMax) {
+        const maxD = Number(yMax[1]), avgD = yAvg ? Number(yAvg[1]) : 0;
+        console.log(`  Loop: diferença máxima ${maxD}/255, média ${avgD.toFixed(2)}/255 (${maxD <= 15 ? 'fecha limpo' : 'revisar emenda'})`);
+      }
+    }
+
     // Áudio: voz do vídeo base (se houver) + efeitos sonoros + música (--musica). Sem voz, o volume
-    // final é normalizado aqui (-16 LUFS); com voz, quem cuida disso é o 06/10.
+    // final é normalizado aqui (-16 LUFS); com voz, quem cuida disso é o 06/10 (com limitador na soma).
     writeFileSync(join(tmp, 'partes.txt'), partes.map((_, p) => `file 'parte_${p}.mp4'`).join('\n'));
     const entradas = [];
     if (DADOS.audio) entradas.push('-ss', String(inicio), '-t', String(fim - inicio), '-i', DADOS.audio);
@@ -406,7 +447,8 @@ try {
     const rotulos = [...Array(nAudio).keys()].map((i) => `[${i + 1}:a]`).join('');
     // Sem voz e sem música, só efeitos: ganho fixo, para os sons manterem o volume uns em relação aos
     // outros (a normalização de volume puxava um toque discreto até o teto).
-    const final = DADOS.audio ? '' : opcao('musica') ? ',loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000'
+    const final = DADOS.audio ? (nAudio > 1 ? ',alimiter=limit=0.89:level=false,aresample=48000' : '')
+      : opcao('musica') ? ',loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.89:level=false'
       : ',volume=1.8,alimiter=limit=0.84:level=false,aresample=48000';
     const mapa = !nAudio ? ['-map', '1:a'] : ['-filter_complex', `${rotulos}amix=inputs=${nAudio}:duration=longest:normalize=0${final}[a]`, '-map', '[a]'];
     ffmpeg(['-f', 'concat', '-safe', '0', '-i', join(tmp, 'partes.txt'), ...(audio ?? entradas), '-map', '0:v', ...mapa,

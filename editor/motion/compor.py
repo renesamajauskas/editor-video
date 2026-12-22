@@ -87,7 +87,34 @@ def env(t, a, d):
 
 
 def serra(f, t, fase=0.0):
-    return 2 * ((f * t + fase) % 1) - 1
+    """Dente-de-serra limitada em banda (soma aditiva até abaixo de Nyquist, sem aliasing)."""
+    f_ref = float(np.max(f)) if np.ndim(f) else float(f)
+    max_k = max(1, min(40, int((SR * 0.44) / max(f_ref, 20.0))))
+    ang = 2 * np.pi * (f * t + fase)
+    s = np.zeros_like(t, dtype=np.float64)
+    for k in range(1, max_k + 1):
+        s += ((-1) ** (k + 1)) * np.sin(k * ang) / k
+    return (2.0 / np.pi) * s
+
+
+def quadrada_fase(fase, f_ref):
+    """Onda quadrada limitada em banda sobre uma fase acumulada (sem aliasing)."""
+    max_k = max(1, min(39, int((SR * 0.44) / max(f_ref, 20.0))))
+    ang = 2 * np.pi * fase
+    s = np.zeros_like(fase, dtype=np.float64)
+    for k in range(1, max_k + 1, 2):
+        s += np.sin(k * ang) / k
+    return (4.0 / np.pi) * s
+
+
+def serra_fase(fase, f_ref):
+    """Dente-de-serra limitada em banda sobre uma fase acumulada (sem aliasing)."""
+    max_k = max(1, min(40, int((SR * 0.44) / max(f_ref, 20.0))))
+    ang = 2 * np.pi * fase
+    s = np.zeros_like(fase, dtype=np.float64)
+    for k in range(1, max_k + 1):
+        s += ((-1) ** (k + 1)) * np.sin(k * ang) / k
+    return (2.0 / np.pi) * s
 
 
 def filtro_fft(x, grave=None, agudo=None, ordem=2):
@@ -192,7 +219,7 @@ def lead(m, dur):
     f = hz(m)
     vib = 1 + 0.004 * np.sin(2 * np.pi * 5.2 * t) * np.minimum(1, t / 0.25)
     fase = np.cumsum(f * vib) / SR
-    s = (2 * (fase % 1) - 1) * 0.5 + np.sign(np.sin(2 * np.pi * fase)) * 0.25
+    s = serra_fase(fase, f) * 0.5 + quadrada_fase(fase, f) * 0.25
     s = filtro_fft(s.astype(np.float32), grave=3400)
     return (s * env(t, 0.008, 0.9) * np.minimum(1, (dur - t) / 0.03)).astype(np.float32)
 

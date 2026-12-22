@@ -117,7 +117,11 @@ def dividir_em_trechos(audio, maximo=TRECHO_MAXIMO):
     volume = np.array([np.sqrt(np.mean(audio[i:i + janela] ** 2)) for i in range(0, len(audio), janela)])
     if not len(volume):
         return []
-    voz = volume > max(volume.max() * 0.04, 1e-4)
+    # Piso de ruído pelo 10º percentil + 9 dB (como em fala.py): um pico isolado (tosse/batida)
+    # não eleva o limiar nem apaga falas mais baixas.
+    db = 20.0 * np.log10(volume + 1e-9)
+    limiar_db = max(float(np.percentile(db, 10)) + 9.0, -55.0)
+    voz = db > limiar_db
     pausa = round(PAUSA_DE_CORTE / PASSO_VOLUME)
     falas, inicio, silencio = [], None, 0
     for i, falando in enumerate(voz):

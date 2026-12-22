@@ -9,7 +9,9 @@ const [cenaArq, saida] = process.argv.slice(2).map((x) => resolve(x)); mkdirSync
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.gltf': 'model/gltf+json', '.jpg': 'image/jpeg', '.png': 'image/png' };
 const s = createServer((q, r) => { const f = arquivoDoPedido(decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!f) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[extname(f)] ?? 'application/octet-stream' }); createReadStream(f).pipe(r); });
 await new Promise((r) => s.listen(0, '127.0.0.1', r));
-const b = await chromium.launch({ args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] }), p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
+const angulo = process.platform === 'win32' ? ['--use-angle=d3d11']
+  : process.platform === 'darwin' ? ['--use-angle=metal'] : [];
+const b = await chromium.launch({ args: [...angulo, '--ignore-gpu-blocklist', '--enable-gpu'] }), p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
 p.on('pageerror', (e) => console.error('ERRO', e.message));
 await p.goto(`http://127.0.0.1:${s.address().port}/${relative(RAIZ, cenaArq).split(sep).join('/')}`); await p.evaluate(() => window.PRONTO);
 const r = await p.evaluate(async () => {

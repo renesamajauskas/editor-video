@@ -264,11 +264,11 @@ function nivelar(a) {
 
 export function sintetizar(cues, duracao) {
   const gravados = sonsGravados(), vez = {};
-  const r = ruido(42);
   const cache = {};
   const n = Math.ceil((duracao + 1) * SR);
   const L = new Float32Array(n), R = new Float32Array(n);
-  for (const c of cues) {
+  for (let idx = 0; idx < cues.length; idx++) {
+    const c = cues[idx];
     let som;
     if (c.arquivo) som = cache['@' + c.arquivo] ??= carregar(c.arquivo);
     else if (gravados[c.tipo]) {
@@ -276,11 +276,25 @@ export function sintetizar(cues, duracao) {
       som = cache['#' + arq] ??= nivelar(carregar(arq));
     } else {
       if (!SONS[c.tipo]) console.warn(`  [aviso de som] "${c.tipo}" não existe: usei um clique`);
-      som = cache[`${c.tipo}|${c.f ?? ''}|${c.peso ?? ''}|${c.dur ?? ''}`] ??= (SONS[c.tipo] ?? SONS.click).gerar(r, c);
+      // Semente determinística por evento: repetições do mesmo efeito (ex.: whoosh) soam orgânicas em vez de cópias idênticas.
+      const semente = c.semente ?? (42 + idx * 9973);
+      som = (SONS[c.tipo] ?? SONS.click).gerar(ruido(semente), c);
     }
     const inicio = Math.floor(c.t * SR), vol = c.vol ?? 1, pan = c.pan ?? 0;
     const gl = vol * Math.sqrt((1 - pan) / 2) * Math.SQRT2, gr = vol * Math.sqrt((1 + pan) / 2) * Math.SQRT2;
     for (let i = 0; i < som.length && inicio + i < n; i++) if (inicio + i >= 0) { L[inicio + i] += som[i] * gl; R[inicio + i] += som[i] * gr; }
+  }
+  // Limitador suave na soma: evita clipping digital quando vários efeitos coincidem.
+  let pico = 0;
+  for (let i = 0; i < n; i++) {
+    const m = Math.max(Math.abs(L[i]), Math.abs(R[i]));
+    if (m > pico) pico = m;
+  }
+  if (pico > 0.92) {
+    for (let i = 0; i < n; i++) {
+      L[i] = Math.tanh(L[i] * 0.95) * 0.92;
+      R[i] = Math.tanh(R[i] * 0.95) * 0.92;
+    }
   }
   return wav(L, R);
 }

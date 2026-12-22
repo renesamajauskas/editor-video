@@ -371,9 +371,12 @@ def duracao_da_peca(p):
 
 
 def filtro_de_som(p):
-    duracao = (p["fim"] - p["inicio"]) / p["velocidade"]
+    # Calcula o fade-out sobre a duração já alinhada à grade de quadros (duracao_da_peca),
+    # garantindo que o -t nunca trunque o afade=t=out antes de terminar.
+    duracao = duracao_da_peca(p)
+    fade = min(MICROFADE, duracao / 2)
     tempo = f"atempo={p['velocidade']:.4f}," if abs(p["velocidade"] - 1) > 1e-3 else ""
-    return f"{tempo}afade=t=in:d={MICROFADE},afade=t=out:st={max(0, duracao - MICROFADE):.3f}:d={MICROFADE}"
+    return f"{tempo}afade=t=in:d={fade:.4f},afade=t=out:st={max(0, duracao - fade):.4f}:d={fade:.4f}"
 
 
 def som_da_montagem(pecas, tomadas):
@@ -429,7 +432,7 @@ def montar_video(pecas, tomadas, destino):
         provisorio = destino.with_name("montando.mp4")
         rodar(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(arquivo_lista), *QUALIDADE,
                "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
-               "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(provisorio)])
+               "-c:a", "alac", "-movflags", "+faststart", str(provisorio)])
     if destino.is_file():
         destino.replace(destino.with_name("original-anterior.mp4"))
     provisorio.replace(destino)

@@ -118,7 +118,9 @@ function somar(t, base, movimentos) {
 //   apos:   começa este tanto de segundos depois do FIM do anterior (pausa deliberada)
 // Devolve os movimentos com ini calculado e os marcos: {nome: instante} (o fim de cada passo nomeado
 // é o instante do contato, bom para som e reação).
-function cadeia(t0, passos) {
+const _cadeiasCena = [];
+
+function cadeia(t0, passos, nome = null) {
   const out = [], marcos = {};
   let lider = null;
   for (const p of passos) {
@@ -138,6 +140,7 @@ function cadeia(t0, passos) {
   }
   out.marcos = marcos;
   out.fim = Math.max(...out.map((m) => m.ini + m.dur));
+  _cadeiasCena.push({ nome: nome ?? `cadeia#${_cadeiasCena.length + 1}`, movimentos: out });
   return out;
 }
 
@@ -263,11 +266,21 @@ function escalaOverscan(giroGraus, W = TELA.w, H = TELA.h) {
 // Registro automático das câmeras criadas na cena (usado pelo QA automático no --quadros).
 const _camerasCena = [];
 
+// Satura suavemente uma deriva linear num teto (assintótico em tanh: velocidade natural no início, nunca estoura em cenas longas).
+const _limitarDeriva = (valor, teto) => (teto && teto > 0 ? teto * Math.tanh(valor / teto) : valor);
+
 function cameraMundo(el, { inicio = { x: 0, y: 0, zoom: 0, giro: 0 }, deriva = {}, movimentos = [], impactos = [], mao = 0, tremor = 1, obturador = null, overscan = false } = {}) {
   const W = TELA.w, H = TELA.h;
+  const tetoX = deriva.tetoX ?? 28;
+  const tetoY = deriva.tetoY ?? 20;
+  const tetoZoom = deriva.tetoZoom ?? 0.06;   // log: exp(0.06) ≈ +6,2% máximo
+  const tetoGiro = deriva.tetoGiro ?? 0.8;    // graus máximos de inclinação por deriva
   const estado = (t) => {
     const v = { x: inicio.x, y: inicio.y, zoom: inicio.zoom ?? 0, giro: inicio.giro ?? 0 };
-    v.x += (deriva.x ?? 0) * t; v.y += (deriva.y ?? 0) * t; v.zoom += (deriva.zoom ?? 0) * t; v.giro += (deriva.giro ?? 0) * t;
+    v.x += _limitarDeriva((deriva.x ?? 0) * t, tetoX);
+    v.y += _limitarDeriva((deriva.y ?? 0) * t, tetoY);
+    v.zoom += _limitarDeriva((deriva.zoom ?? 0) * t, tetoZoom);
+    v.giro += _limitarDeriva((deriva.giro ?? 0) * t, tetoGiro);
     if (deriva.respira) { const ph = (2 * Math.PI * t) / (deriva.periodo ?? 6); v.x += deriva.respira * Math.sin(ph); v.y += deriva.respira * 0.6 * Math.sin(ph * 0.73 + 1); }
     for (const m of movimentos) {
       const u = _curva(m.c ?? 'ioCub').f(c01((t - m.ini) / m.dur));
@@ -330,12 +343,14 @@ function cameraMundo(el, { inicio = { x: 0, y: 0, zoom: 0, giro: 0 }, deriva = {
   return api;
 }
 
-// Presets de câmera viva por temperamento: mantém vida contínua sem parecer tremido.
+// Presets de câmera viva por temperamento: mantém vida contínua com teto suave (não estoura em cenas longas).
+// `fala`: movimento quase imperceptível (zoom leve + deslize horizontal, sem giro nem balanço) para momentos falados.
 const PRESET_CAMERA_VIVA = {
-  sobrio:     { deriva: { zoom: 0.008, respira: 6,  periodo: 7.0, giro: 0.03 }, mao: 0,    overscan: true },
-  firme:      { deriva: { zoom: 0.012, respira: 10, periodo: 6.0, giro: 0.05 }, mao: 0,    overscan: true },
-  vivo:       { deriva: { zoom: 0.018, respira: 14, periodo: 5.0, giro: 0.08 }, mao: 0.15, overscan: true },
-  brincalhao: { deriva: { zoom: 0.020, respira: 16, periodo: 4.5, giro: 0.10 }, mao: 0.28, overscan: true },
+  fala:       { deriva: { zoom: 0.0025, tetoZoom: 0.04, x: 1.2, tetoX: 22, respira: 0, giro: 0 }, mao: 0, overscan: true },
+  sobrio:     { deriva: { zoom: 0.006, tetoZoom: 0.06, respira: 4,  periodo: 7.0, giro: 0.02, tetoGiro: 0.4 }, mao: 0,    overscan: true },
+  firme:      { deriva: { zoom: 0.009, tetoZoom: 0.07, respira: 8,  periodo: 6.0, giro: 0.03, tetoGiro: 0.6 }, mao: 0,    overscan: true },
+  vivo:       { deriva: { zoom: 0.012, tetoZoom: 0.09, respira: 12, periodo: 5.0, giro: 0.05, tetoGiro: 0.8 }, mao: 0.15, overscan: true },
+  brincalhao: { deriva: { zoom: 0.015, tetoZoom: 0.10, respira: 14, periodo: 4.5, giro: 0.06, tetoGiro: 1.0 }, mao: 0.25, overscan: true },
 };
 
 // Atalho recomendado para toda cena: câmera viva já ligada com centro no meio da tela e overscan seguro.
@@ -451,7 +466,7 @@ function checarCadeia(elementos, opcoes = {}) {
 }
 
 // Suíte completa de QA da cena: junta checarCadeia, câmera(s) e GSAP (se carregado).
-function checarCena({ elementos = [], cameras = _camerasCena, duracao = window.DADOS?.duracao ?? 6, fps = window.DADOS?.fps ?? 30, lacunaMax = 1.2 } = {}) {
+function checarCena({ elementos = _cadeiasCena, cameras = _camerasCena, duracao = window.DADOS?.duracao ?? 6, fps = window.DADOS?.fps ?? 30, lacunaMax = 1.2 } = {}) {
   const avisos = [];
   if (elementos.length) avisos.push(...checarCadeia(elementos, { lacunaMax, temCameraViva: cameras.length > 0 }));
   for (const cam of cameras) if (typeof cam?.checar === 'function') avisos.push(...cam.checar(duracao, fps));

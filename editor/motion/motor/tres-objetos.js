@@ -33,8 +33,8 @@ const _antes = window.PRONTO ?? Promise.resolve();
 window.PRONTO = Promise.all([_antes, fontesProntas]);
 export function esperar(p) { const a = window.PRONTO; window.PRONTO = Promise.all([a, p]); return p; }
 
-export function camadaFX({ ini = 0, fim = 1e9, montar, fundo = COR_FUNDO, fov = 32, bloom = { forca: 0.7, raio: 0.5, limiar: 0.82 },
-  sombras = false, pai = null, exposicao = 1, tom = true }) {
+export function camadaFX({ ini = 0, fim = 1e9, montar, fundo = COR_FUNDO, fov = 32, bloom = { forca: 0.7, raio: 0.5, limiar: 0.95 },
+  sombras = false, pai = null, exposicao = 1, tom = 'neutral', samples = 4 }) {
   const { w: W, h: H } = window.TELA ?? { w: 1080, h: 1920 };
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
@@ -44,14 +44,17 @@ export function camadaFX({ ini = 0, fim = 1e9, montar, fundo = COR_FUNDO, fov = 
   renderer.setPixelRatio(1);
   renderer.setSize(W, H, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = tom ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+  renderer.toneMapping = tom === false || tom === 'nenhum' ? THREE.NoToneMapping
+    : tom === 'aces' || tom === true ? THREE.ACESFilmicToneMapping
+    : THREE.NeutralToneMapping;
   renderer.toneMappingExposure = exposicao;
   if (sombras) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
   const cena = new THREE.Scene();
   cena.background = new THREE.Color(fundo);
   const camera = new THREE.PerspectiveCamera(fov, W / H, 0.05, 400);
   camera.position.set(0, 0, 10);
-  const comp = new EffectComposer(renderer);
+  const alvoRT = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples });
+  const comp = new EffectComposer(renderer, alvoRT);
   comp.setPixelRatio(1); comp.setSize(W, H);
   comp.addPass(new RenderPass(cena, camera));
   const passBloom = bloom ? new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), bloom.forca, bloom.raio, bloom.limiar) : null;
@@ -127,7 +130,7 @@ export const distanciaTela = (alt, fov) => alt / 2 / Math.tan((fov * Math.PI / 1
 // Sem arquivo de fonte 3D: o texto é desenhado num canvas (com a fonte da página) e empilhado em
 // várias lâminas; a da frente é a face, as de trás formam a lateral. Lê bem até uns 50 graus de giro.
 export function texto3d(texto, { tam = 1, frente = COR_DESTAQUE, lado = _escuro(COR_DESTAQUE), camadas = 28, profundidade = 0.35,
-  fonte = `900 {px}px ${FONTE_DISPLAY}`, condensado = true, brilhoFrente = 1.6 } = {}) {
+  fonte = `900 {px}px ${FONTE_DISPLAY}`, condensado = true, brilhoFrente = 1.0 } = {}) {
   const px = 220, c = document.createElement('canvas'), x = c.getContext('2d');
   const f = fonte.replace('{px}', px);
   x.font = f; if (condensado) x.fontStretch = 'condensed';
@@ -233,7 +236,7 @@ export function halter(e = 1, { anel = COR_DESTAQUE } = {}) {
   for (const lado of [-1, 1]) {
     const peso = new THREE.Mesh(new THREE.CylinderGeometry(0.45 * e, 0.45 * e, 0.5 * e, 6), borracha);
     peso.rotation.z = Math.PI / 2; peso.position.x = lado * 0.95 * e; g.add(peso);
-    const a = new THREE.Mesh(new THREE.TorusGeometry(0.4 * e, 0.035 * e, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(anel).multiplyScalar(1.8), toneMapped: false }));
+    const a = new THREE.Mesh(new THREE.TorusGeometry(0.4 * e, 0.035 * e, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(anel), toneMapped: false }));
     a.rotation.y = Math.PI / 2; a.rotation.z = Math.PI / 6; a.position.x = lado * 0.69 * e; g.add(a);
   }
   const h = new THREE.Group(); g.position.y = 0.45 * e; h.add(g);

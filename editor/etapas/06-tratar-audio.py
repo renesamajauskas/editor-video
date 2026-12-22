@@ -59,6 +59,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import desempenho
 import pastas
 
 PASTA_AUDIOS = "audios"
@@ -87,6 +88,7 @@ RUIDO_FFMPEG = "afftdn=nr=12:nf=-30"
 LUFS_PADRAO = -16.0
 PICO_PADRAO = -1.5
 LRA_PADRAO = TIMBRES["padrao"][1]    # faixa dinâmica; também usada pelo 10
+PRE_GANHO_ALVO_LUFS = -20.0    # nivela a entrada antes do compressor para gravações baixas comprimirem igual
 RUIDOS = ("deepfilter", "ffmpeg", "nenhum")
 
 
@@ -178,18 +180,39 @@ def medir_volume(entrada, filtros, lufs, pico, lra):
     return json.loads(achados[-1])
 
 
+def medir_lufs_entrada(entrada):
+    """Volume integrado (LUFS) da entrada antes da cadeia de EQ/compressão."""
+    r = rodar(["ffmpeg", "-y", "-v", "info", "-i", str(entrada), "-af", "ebur128", "-f", "null", "-"])
+    achados = re.findall(r"I:\s+(-?\d+\.\d+) LUFS", r.stderr)
+    return float(achados[-1]) if achados else None
+
+
+def filtros_com_pre_ganho(entrada, filtros):
+    """Antepõe pré-ganho para ~PRE_GANHO_ALVO_LUFS antes do compressor de limiar fixo."""
+    lufs_bruto = medir_lufs_entrada(entrada)
+    if lufs_bruto is None or lufs_bruto <= -60.0:
+        return filtros
+    ganho = max(-12.0, min(18.0, PRE_GANHO_ALVO_LUFS - lufs_bruto))
+    if abs(ganho) < 0.5:
+        return filtros
+    print(f"  Pré-ganho antes do compressor: {ganho:+.1f} dB (entrada a {lufs_bruto:.1f} LUFS)")
+    return f"volume={ganho:+.2f}dB,{filtros}"
+
+
 def tratar(entrada, destino, lufs, pico, timbre="padrao"):
     """Equalização, compressão e normalização de volume em duas passadas."""
-    filtros, lra = TIMBRES[timbre]
+    filtros_base, lra = TIMBRES[timbre]
+    filtros = filtros_com_pre_ganho(entrada, filtros_base)
     m = medir_volume(entrada, filtros, lufs, pico, lra)
     print(f"  Volume medido: {float(m['input_i']):.1f} LUFS, pico {float(m['input_tp']):.1f} dBTP "
           f"-> alvo {lufs} LUFS")
     loudnorm = (f"loudnorm=I={lufs}:TP={pico}:LRA={lra}:measured_I={m['input_i']}:measured_TP={m['input_tp']}"
                 f":measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}"
                 f":offset={m['target_offset']}:linear=true")
-    # o loudnorm trabalha a 192 kHz por dentro; volta a 48 kHz depois
+    # o loudnorm trabalha a 192 kHz por dentro; volta a 48 kHz depois.
+    # level=false impede o alimiter de auto-normalizar o pico de volta para 0 dBFS.
     rodar(["ffmpeg", "-y", "-v", "error", "-i", str(entrada), "-af",
-           f"{filtros},{loudnorm},aresample={TAXA},alimiter=limit=0.89", "-c:a", "pcm_s16le", str(destino)])
+           f"{filtros},{loudnorm},aresample={TAXA},alimiter=limit=0.89:level=false", "-c:a", "pcm_s16le", str(destino)])
 
 
 def equilibrio_da_voz(wav):
@@ -229,10 +252,15 @@ def comparar_timbres(video, args):
             print(f"  -> {prova}\n     {equilibrio_da_voz(tratado)}")
 
 
-def juntar(video, audio, destino, limite):
-    """Troca o áudio do vídeo pelo tratado; a imagem é copiada sem recodificar."""
+def juntar(video, audio, destino, limite, final=False):
+    """Troca o áudio do vídeo pelo tratado; a imagem é copiada sem recodificar.
+
+    Em etapas intermediárias grava em ALAC (sem perda, bit-exact com PCM); na entrega final
+    (final=True, usado pelo 10) ou em prévia (--limite) grava em AAC 192k.
+    """
+    perfil = "previa" if limite else ("final" if final else "intermediario")
     comando = ["ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(audio), "-map", "0:v", "-map", "1:a",
-               "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest"]
+               "-c:v", "copy", *desempenho.flags_audio(perfil), "-shortest"]
     if limite:
         comando += ["-t", str(limite)]
     rodar(comando + ["-movflags", "+faststart", str(destino)])

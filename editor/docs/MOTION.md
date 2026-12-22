@@ -1,4 +1,4 @@
-# motion: peças animadas do consultório
+# motion: peças animadas do editor
 
 Toda animação sai do mesmo motor, em `editor/motion/`. A animação é uma página HTML; o motor pinta cada instante dela, fotografa quadro a quadro e monta o MP4. Nada depende do relógio, então o vídeo sai liso em qualquer computador.
 
@@ -29,7 +29,7 @@ Ponto de partida: copie `<motor>/modelo-cena.html` (Reels) ou `<motor>/exemplos/
 - **Tamanho:** a cena define `window.TELA = { w, h }` antes de carregar o `motor.js`. Carrossel: `{ w: 1080, h: 1440 }`. Reels e story: `{ w: 1080, h: 1920 }`, que é o padrão. A legenda falada é desenhada para a largura de 1080.
 - **Sem gravação:** `window.DADOS = { video: null, audio: null, fps: 30, duracao: <segundos> }`.
 - **Tempo puro:** tudo é função do instante `t`. Sem `setTimeout`, relógio, `Math.random` ou estado entre quadros.
-- **Caminhos:** em peça fora de `editor-video/`, use caminhos a partir da raiz do consultório (`/<motor>/motor/motor.js`). O render só entrega à cena arquivos de `editor/`, `videos/`, `assets/` e `marca/`.
+- **Caminhos:** em peça fora de `editor/`, use caminhos a partir da raiz do projeto (`/<motor>/motor/motor.js`). O render só entrega à cena arquivos de `editor/`, `videos/`, `assets/` e `marca/`.
 - **Marca:** `<motor>/motor/estilos/consultorio.css` segue `marca/design.md`. O `09-motion-graphics.py` regrava esse arquivo; em peça fora do editor, rode antes `python calibrar-editor-video.py`.
 - **Peças prontas:** `motor/modelos.js` (título, lista, cartão, contador, fichas, citação, fecho), `motor/gestos.js` (curvas, cadeia de gestos, câmera, temperamento), `motor/efeitos.js` (grão, brilho, glitch, varridas, track matte, paralaxe), `motor/tres.js` e `motor/tres-objetos.js` (3D: celular, objetos, texto 3D, bloom).
 - **60 fps:** `window.DADOS.fps = 60` deixa o movimento mais liso; o render demora o dobro.

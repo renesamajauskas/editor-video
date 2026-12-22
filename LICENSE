@@ -1,0 +1,33 @@
+================================================================================
+                  LICENÇA DE USO PESSOAL - EDITOR DE VÍDEO
+================================================================================
+
+Copyright (c) Renê Samajauskas. Todos os direitos reservados.
+
+Este repositório e os scripts, documentação, motor de motion e configurações
+criados pelo autor são licenciados apenas para uso pessoal e estudo por quem
+recebeu acesso diretamente do autor.
+
+1. O QUE ESTÁ AUTORIZADO
+   - Instalar, rodar e adaptar o editor nos seus próprios computadores para
+     editar e publicar os seus próprios vídeos.
+   - Os vídeos, áudios e materiais finais que você produzir usando o editor
+     pertencem integralmente a você.
+   - Usar as ideias gerais e conceitos técnicos descritos no projeto.
+
+2. O QUE NÃO ESTÁ AUTORIZADO (SEM AUTORIZAÇÃO POR ESCRITO)
+   - Copiar, redistribuir, publicar em repositório público, emprestar, vender
+     ou reempacotar o código-fonte deste editor (no todo ou em parte) em
+     produtos próprios, cursos, comunidades ou serviços para terceiros.
+
+3. COMPONENTES E ASSETS DE TERCEIROS
+   - Bibliotecas, modelos 3D, fontes, efeitos sonoros e trechos adaptados de
+     projetos de código aberto mantêm suas licenças originais (MIT, Apache 2.0,
+     ISC, Zlib, OFL, CC-BY-4.0 e CC0), listadas no README.md e nos respectivos
+     arquivos de licença dentro do repositório.
+   - As trilhas `assets/soundtracks/soundtrack-lofi*.mp3`, criadas pelo autor,
+     são disponibilizadas sob licença CC0 1.0 (Domínio Público).
+
+Para solicitar autorização comercial ou permissão de cópia de trechos específicos
+de código, fale diretamente com o autor.
+================================================================================

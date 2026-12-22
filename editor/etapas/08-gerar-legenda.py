@@ -271,10 +271,10 @@ def processar(transcricao, args):
         emendas = ler_emendas(relatorio)
         palavras = remapear(palavras, emendas)
         print(f"  Tempos remapeados para o vídeo suavizado ({len(emendas)} emenda(s), {relatorio})")
-        ritmo = None if args.sem_ritmo else video_do_ritmo(nome)
-        if ritmo:
-            palavras = remapear_ritmo(palavras, ritmo[1])
-            print(f"  Tempos remapeados para o ritmo ajustado ({ritmo[1]})")
+    ritmo = None if args.sem_ritmo else video_do_ritmo(nome)
+    if ritmo:
+        palavras = remapear_ritmo(palavras, ritmo[1])
+        print(f"  Tempos remapeados para o ritmo ajustado ({ritmo[1]})")
 
     limite = args.max_caracteres * args.linhas
     blocos = agrupar(palavras, limite, args.max_duracao, args.pausa_quebra)

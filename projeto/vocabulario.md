@@ -10,14 +10,14 @@ Serve de referência para revisar as transcrições em `transcricoes/`.
 | *(vazio ainda)* | | Preencha conforme aparecerem erros reais nos vídeos deste projeto. |
 
 <!-- CALIBRACAO_AUTO_INICIO -->
-## Termos Extraídos do Método do Consultório
+## Termos Extraídos do Projeto
 
-- *(Rode `python calibrar-editor-video.py` após preencher `marca/metodo.md` para popular automaticamente).*
+- *(Rode `python calibrar-editor-video.py` após preencher `marca/design.md` para popular automaticamente).*
 <!-- CALIBRACAO_AUTO_FIM -->
 
 ## Termos para ficar de olho
 
-Erros prováveis na fala em consultório e redes sociais. Quando um erro acontecer de verdade na transcrição, registre acima na tabela de erros encontrados.
+Erros prováveis na fala em vídeos e redes sociais. Quando um erro acontecer de verdade na transcrição, registre acima na tabela de erros encontrados.
 
 ### Tipos de erro mais comuns na transcrição
 

@@ -52,7 +52,8 @@ export function ceu(luz = 'day') {
 
 // cartão de personagem: plano voltado para a câmera (só gira em y), desenhado num canvas 600x1000
 // (pés em y = 975). desenhar(g, t) pinta o quadro do instante t; a textura só é refeita quando chave(t) muda.
-export function cartao({ altura = 2.0, desenhar, chave = (t) => Math.round(t * 30) }) {
+export function cartao({ altura = 2.0, desenhar, chave = null }) {
+  const chaveEfetiva = chave ?? ((t) => Math.round(t * (window.DADOS?.fps ?? 30)));
   const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 2000;
   const g = cv.getContext('2d');
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -65,7 +66,7 @@ export function cartao({ altura = 2.0, desenhar, chave = (t) => Math.round(t * 3
   mesh.layers.set(NOINK);
   let ultima = null;
   mesh.userData.pintar = (t, camera) => {
-    const k = chave(t);
+    const k = chaveEfetiva(t);
     if (k !== ultima) { ultima = k; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1200, 2000); g.setTransform(2, 0, 0, 2, 0, 0); desenhar(g, t); tex.needsUpdate = true; }
     const p = mesh.getWorldPosition(new THREE.Vector3());
     mesh.rotation.y = Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
@@ -123,10 +124,15 @@ export function camadaCartoon({ ini = 0, fim = 1e9, luz = 'day', fov = 40, monta
   composer.addPass(new EffectPass(camera, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), cor));
   composer.setSize(W, H, false);
 
-  let frente = null;
   const k = { THREE, cena, camera, sol, mundo, cartao, ceu, renderer, tinta };
   const atualizar = montar(k);
   const fwd = new THREE.Vector3();
+  // Fixa a direção do sol no instante inicial da cena (ini): garante iluminação idêntica entre processos paralelos.
+  atualizar(ini);
+  camera.updateMatrixWorld();
+  camera.getWorldDirection(fwd);
+  const frente = fwd.clone();
+  aplicarLuz(luz, sol, frente, solAz);
   return {
     seek(t) {
       const vis = t >= ini - 0.05 && t < fim;
@@ -135,7 +141,6 @@ export function camadaCartoon({ ini = 0, fim = 1e9, luz = 'day', fov = 40, monta
       const r = atualizar(t) ?? {};
       camera.updateMatrixWorld();
       camera.getWorldDirection(fwd);
-      if (!frente) { frente = fwd.clone(); aplicarLuz(luz, sol, frente, solAz); }
       // sombra centrada na ação: o alvo do sol acompanha o ponto em foco
       const alvo = r.alvo ?? camera.position.clone().addScaledVector(fwd, r.foco ?? 8);
       const off = sol.position.clone().sub(sol.target.position);
@@ -173,7 +178,9 @@ export function cameraPorChaves(chaves, { entrada = 0.8, saida = 1.2, mao = 0.6 
       if (prev) arco.push(arco[arco.length - 1] + Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2])); prev = p; } }
   const L = arco[arco.length - 1] || 1;
   const onda = (t, f, fase) => Math.sin(t * f + fase) * 0.6 + Math.sin(t * f * 2.3 + fase * 1.7) * 0.3 + Math.sin(t * f * 4.1 + fase * 0.6) * 0.1;
+  let fovPadrao = null;
   return (camera, tReal) => {
+    if (fovPadrao === null) fovPadrao = camera.fov;
     const t = efetivo(Math.min(t1, Math.max(t0, tReal))) + Math.max(0, tReal - t1) * 0.05; // depois da última chave ainda desliza devagar
     // Adaptação: anda pela DISTÂNCIA do caminho (não pelo tempo de cada chave): a velocidade vem só de vel() (entrada,
     // saída, ritmo, respiro). Chaves com distâncias desiguais não criam mais acelera-freia escondido.
@@ -188,7 +195,7 @@ export function cameraPorChaves(chaves, { entrada = 0.8, saida = 1.2, mao = 0.6 
     olhar[0] += onda(tReal, 0.6, 1.3) * m * 0.8; olhar[1] += onda(tReal, 0.8, 5.0) * m * 0.6;
     camera.position.set(...pos); camera.lookAt(...olhar);
     camera.rotateZ((cr([A.giro ?? 0], [a.giro ?? 0], [b.giro ?? 0], [B.giro ?? 0], u)[0] + onda(tReal, 0.55, 3.3) * mao * 0.35) * Math.PI / 180);
-    const F = (k) => k.fov ?? camera.fov; camera.fov = cr([F(A)], [F(a)], [F(b)], [F(B)], u)[0];
+    const F = (k) => k.fov ?? fovPadrao; camera.fov = cr([F(A)], [F(a)], [F(b)], [F(B)], u)[0];
     camera.updateProjectionMatrix();
     return { olhar: new THREE.Vector3(...olhar) };
   };

@@ -272,7 +272,7 @@ def espaco():
 def nuvem():
     dentro = next((n for n in NUVENS if n in str(RAIZ).lower()), None)
     return not dentro, "pasta fora da nuvem" if not dentro else f"pasta sincronizada com a nuvem ({dentro})", \
-        "mova o consultório para uma pasta comum do computador: a sincronização trava vídeos e dependências"
+        "mova o projeto para uma pasta comum do computador: a sincronização trava vídeos e dependências"
 
 
 def placa():

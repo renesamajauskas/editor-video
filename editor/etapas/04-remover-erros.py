@@ -164,14 +164,15 @@ def pausa_perto(suave, alvo):
     return melhor
 
 
-def ajustar_ao_silencio(cortes, energia, duracao, manter, fixos=()):
+def ajustar_ao_silencio(cortes, energia, duracao, manter, fixos=(), palavras_mantidas=()):
     """Move o começo e o fim de cada corte para dentro de uma pausa real do áudio.
 
     O modelo de transcrição erra o início e o fim das palavras curtas em até ~0,3 s, então o
     corte feito nos tempos da transcrição pode cair no meio de uma palavra ou de uma respiração.
     O começo do corte fica `manter` segundos depois de a fala anterior parar e o fim `manter`
     segundos antes de a fala seguinte começar. Os tempos em `fixos` (trechos apontados por
-    "inicio"/"fim") nunca são movidos.
+    "inicio"/"fim") nunca são movidos, e `palavras_mantidas` impede o ajuste de invadir uma
+    palavra vizinha que deve permanecer no vídeo.
     """
     suave = np.convolve(energia, np.ones(JANELA_SUAVE) / JANELA_SUAVE, mode="same")
     ajustados = []
@@ -186,6 +187,14 @@ def ajustar_ao_silencio(cortes, energia, duracao, manter, fixos=()):
             novo_inicio = min(pausa_ini[0] + manter, pausa_ini[1])
         if pausa_fim:
             novo_fim = max(pausa_fim[1] - manter, pausa_fim[0])
+        # Trava de palavra protegida: não permite que o ajuste invada palavras mantidas vizinhas.
+        if palavras_mantidas:
+            anteriores = [p["fim"] for p in palavras_mantidas if p["fim"] <= inicio + 0.02]
+            seguintes = [p["inicio"] for p in palavras_mantidas if p["inicio"] >= fim - 0.02]
+            if anteriores:
+                novo_inicio = max(novo_inicio, max(anteriores))
+            if seguintes:
+                novo_fim = min(novo_fim, min(seguintes))
         if novo_fim - novo_inicio <= DURACAO_MINIMA_TRECHO:
             novo_inicio, novo_fim = inicio, fim
         ajustados.append((round(novo_inicio, 3), round(novo_fim, 3)))
@@ -297,12 +306,14 @@ def processar(video, args):
     if not args.analise:
         raise ValueError("Informe o JSON da análise (ou use --sugerir).")
     trechos = carregar_analise(args.analise)
+    remover = indices_a_remover(trechos, palavras, duracao)
+    palavras_mantidas = [p for i, p in enumerate(palavras) if i not in remover]
     cortes = calcular_cortes(trechos, palavras, duracao)
     if cortes and not args.sem_ajuste:
         originais = cortes
         fixos = {round(float(t), 3) for tr in trechos if "inicio" in tr and "fim" in tr
                  for t in (tr["inicio"], tr["fim"])}
-        cortes = ajustar_ao_silencio(cortes, energia, duracao, args.manter_pausa, fixos)
+        cortes = ajustar_ao_silencio(cortes, energia, duracao, args.manter_pausa, fixos, palavras_mantidas)
         print("  Pontos de corte ajustados às pausas do áudio:")
         for (i0, f0), (i1, f1) in zip(originais, cortes):
             print(f"    {i0:7.2f}s -> {f0:7.2f}s  =>  {i1:7.2f}s -> {f1:7.2f}s")
@@ -317,7 +328,6 @@ def processar(video, args):
     for i, f in cortes:
         print(f"    {i:8.2f}s -> {f:8.2f}s")
 
-    remover = indices_a_remover(trechos, palavras, duracao)
     nova, palavras_removidas = ajustar_transcricao(dados, cortes, duracao_nova, remover)
     print(f"  {palavras_removidas} palavra(s) removida(s) da transcrição")
     if args.simular:
