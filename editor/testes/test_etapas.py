@@ -37,6 +37,11 @@ m06 = carregar(ETAPAS / "06-tratar-audio.py", "etapa06")
 m07 = carregar(ETAPAS / "07-ajustar-ritmo.py", "etapa07")
 m08 = carregar(ETAPAS / "08-gerar-legenda.py", "etapa08")
 m10 = carregar(ETAPAS / "10-adicionar-musica.py", "etapa10")
+auditar_som = carregar(ETAPAS / "auditar-som.py", "auditar_som")
+auditar_video = carregar(ETAPAS / "auditar-video.py", "auditar_video")
+ouvir_mix = carregar(ETAPAS / "ouvir-mix.py", "ouvir_mix")
+estudar_ref = carregar(ETAPAS / "estudar-referencia.py", "estudar_ref")
+analisar_musica = carregar(ETAPAS / "analisar-musica.py", "analisar_musica")
 compor = carregar(MOTION / "compor.py", "compor")
 
 
@@ -134,6 +139,105 @@ class TestAudioRitmoELegenda(unittest.TestCase):
         s = compor.serra(1200.0, t)
         self.assertTrue(np.isfinite(s).all())
         self.assertLessEqual(np.max(np.abs(s)), 1.5)
+
+
+class TestAuditoriaPosRenderESalaAB(unittest.TestCase):
+    def test_auditar_som_detecta_fase_mono_bordas_e_sincronia(self):
+        sr = auditar_som.TAXA
+        t = np.arange(sr, dtype=np.float32) / sr
+        tom = 0.25 * np.sin(2 * np.pi * 440 * t)
+        em_fase = np.column_stack([tom, tom])
+        fora_fase = np.column_stack([tom, -tom])
+
+        ok = auditar_som.medir_fase_mono(em_fase, sr)
+        ruim = auditar_som.medir_fase_mono(fora_fase, sr)
+        self.assertFalse(ok["alerta"])
+        self.assertTrue(ruim["alerta"])
+        self.assertGreater(ruim["pior_perda_db"], 10.0)
+
+        # Cue em 0.50 s com estalo exatamente em 0.505 s (offset +5 ms -> ok)
+        mono = np.full(sr, 1e-4, dtype=np.float32)
+        p = int(0.505 * sr)
+        mono[p:p + int(0.03 * sr)] = 0.6 * np.sin(2 * np.pi * 1000 * np.arange(int(0.03 * sr)) / sr)
+        sinc = auditar_som.medir_sincronia_cues(mono, [{"t": 0.5, "tipo": "click"}], sr)
+        self.assertEqual(len(sinc), 1)
+        self.assertEqual(sinc[0]["estado"], "ok")
+        self.assertLessEqual(abs(sinc[0]["offset_ms"]), 15.0)
+
+        bordas = auditar_som.medir_bordas(em_fase[:, 0], sr)
+        self.assertTrue(bordas["corte_seco_fim"])
+
+    def test_auditar_video_detecta_flash_bloco_preto_e_ritmo(self):
+        # 1) Flash local de 1 quadro (patch 6x6 branco no meio de fundo cinza)
+        q_flash = np.full((10, 54, 96), 80, dtype=np.uint8)
+        q_flash[4, 20:26, 40:46] = 220
+        flashes = auditar_video.detectar_flashes_locais(q_flash)
+        self.assertEqual(len(flashes), 1)
+        self.assertEqual(flashes[0]["quadro"], 4)
+
+        # 2) Bloco preto não pintado por 2 quadros sobre cena clara (160x96 -> 16x16 tiles)
+        q_bloco = np.full((12, 96, 160), 160, dtype=np.uint8)
+        q_bloco[5:7, 24:54, 40:100] = 0  # >= 4x4 tiles totalmente pretos
+        blocos = auditar_video.detectar_blocos_pretos(q_bloco)
+        self.assertEqual(len(blocos), 1)
+        self.assertEqual(blocos[0]["inicio"], 5)
+        self.assertEqual(blocos[0]["fim"], 6)
+
+        # 3) Ritmo visual detecta vídeo totalmente estático como trecho parado
+        q_parado = np.full((90, 96, 160), 120, dtype=np.uint8)  # 3 s a 30 fps
+        mov = auditar_video.analisar_movimento_e_ritmo(q_parado, 30.0, cauda=0.5, janela_s=1.0)
+        self.assertTrue(len(mov["congelados"]) >= 1)
+        self.assertTrue(len(mov["ritmo_visual"]["trechos_parados"]) >= 1)
+
+    def test_ouvir_mix_gera_html_seguro(self):
+        html = ouvir_mix.gerar_html([{
+            "id": "a", "titulo": "Opção A", "origem": "mix</script>.mp4", "src": "a.mp4",
+            "tem_video": True, "celular": False, "duracao": 4.0, "lufs": -18.0, "pico": -2.1,
+            "ganho_db": -2.0, "lufs_original": -16.0, "mono": {"em_s": 0.0, "perda_db": 0.1}, "onda": [[100, 50, 50]],
+        }], "Teste <Sala>", True)
+        self.assertNotIn("mix</script>", html)
+        self.assertIn(r"\u003c/script>", html)
+
+    def test_analisar_musica_estima_bpm_120_e_bandas(self):
+        sr = 16000
+        dur = 12.0
+        x = np.zeros(int(sr * dur), dtype=np.float32)
+        # Batida a cada 0.5 s (120 BPM) com salto de energia a partir de 6 s
+        for k in range(int(dur * 2)):
+            ini = int(k * 0.5 * sr)
+            ganho = 0.8 if k >= 12 else 0.2
+            t_hit = np.arange(int(0.08 * sr), dtype=np.float32) / sr
+            x[ini:ini + len(t_hit)] += ganho * np.sin(2 * np.pi * 80 * t_hit) * np.exp(-t_hit * 25)
+        fluxo, grave, pot = analisar_musica.extrair_caracteristicas(x)
+        bpms = analisar_musica.estimar_bpm(fluxo)
+        self.assertTrue(any(abs(b - 120.0) <= 1.0 for b in bpms), f"esperava 120 BPM em {bpms}")
+        bandas = analisar_musica.envelopes_bandas(x, sr)
+        self.assertEqual(set(bandas.keys()), {"passo", "grave", "medio", "agudo"})
+        self.assertGreater(max(bandas["grave"]), 0.8)
+        fase = analisar_musica.estimar_fase(fluxo, 120.0)
+        batidas = [round(fase + k * 0.5, 4) for k in range(int(dur * 2)) if fase + k * 0.5 < dur]
+        sug = analisar_musica.sugerir_inicio_para_virada(
+            {"duracao": dur, "batidas": batidas, "_potencia": pot, "_fluxo": fluxo},
+            virada_s=2.0, duracao_video=6.0,
+        )
+        self.assertTrue(len(sug) >= 1)
+        self.assertAlmostEqual(sug[0]["inicio_s"], 4.0, delta=0.5)
+
+    def test_estudar_referencia_metricas_e_html_seguro(self):
+        q = np.full((3, 24, 24, 3), 50, dtype=np.uint8)
+        q[1, 6:18, 6:18] = 200
+        areas, centros, mapas, tw, th = estudar_ref._metricas_blocos(q)
+        self.assertEqual((tw, th), (4, 4))
+        self.assertAlmostEqual(areas[1], 0.25, places=3)
+        self.assertIsNotNone(centros[1])
+        html = estudar_ref.gerar_html_par({
+            "a": {"nome": "a</script>.mp4", "w": 24, "h": 24, "fps": 30, "tw": 4, "th": 4, "som": None},
+            "b": {"nome": "b.mp4", "w": 24, "h": 24, "fps": 60, "tw": 4, "th": 4, "som": None},
+            "cel_h": 24, "borda": 4, "antes_ms": 100, "folhas": ["folha-001.png"],
+            "passos": [{"ms": 0.0, "folha": 0, "slot": 0, "fa": 0, "fb": 0, "aa": 0, "ab": 0, "ca": None, "cb": None, "ma": mapas[0], "mb": mapas[0]}],
+        })
+        self.assertNotIn("a</script>", html)
+        self.assertIn(r"\u003c/script>", html)
 
 
 if __name__ == "__main__":

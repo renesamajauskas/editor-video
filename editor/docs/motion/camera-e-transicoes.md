@@ -50,9 +50,9 @@ Para uma foto só, sem recortar camadas à mão: [foto-profunda.md](foto-profund
 
 Uma forma termina onde a próxima começa: a tela do celular 3D vira a tela 2D, a gema do ovo vira o O do texto. A câmera chega exatamente no enquadramento da próxima cena (`distanciaTela(alt, fov)` em `tres-objetos.js` acha a distância em que a tela 3D enche o quadro) e o mesmo desenho pinta os dois lados.
 
-## Varridas (wipes)
+## Varridas (wipes) e cortes gráficos
 
-`cortina.iris(el, p, cx, cy)`, `cortina.diagonal(el, p, angulo)` (devolve a borda, para um brilho acompanhar), `cortina.persiana(el, p, n, horizontal)`, `cortina.barra(el, p, de)`. `p` vai de 0 a 1 com uma curva. A varrida pode cair na batida forte da música.
+`cortina.iris(el, p, cx, cy)`, `cortina.diagonal(el, p, angulo)` (devolve a borda, para um brilho acompanhar), `cortina.persiana(el, p, n, horizontal)`, `cortina.barra(el, p, de)`, `cortina.fenda(elNova, p, { eixo, pivo })` (abre uma fenda revelando a cena nova em escala 1:1) e `cortina.pixel(elSai, elEntra, p, { celula, pico })` (corte por resolução em potências de 2 com troca seca no ponto mais grosso, sem dissolve). `p` vai de 0 a 1 com uma curva. A varrida pode cair na batida forte da música. Para transferir uma forma ou palavra em pontos de tinta para outra silhueta num `<canvas>` 2D mantendo vizinhança espacial, use `transferirTinta(canvas, mascA, mascB, ...)`.
 
 ## Catálogo de transições por estilo
 

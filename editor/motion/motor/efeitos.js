@@ -4,7 +4,8 @@
 //   grao(pai, {forca})                         grão de filme por cima de tudo (tira o "plástico")
 //   glitch(alvo, impulsos)                     ruptura controlada: canais separados + faixas deslocadas
 //   brilho(cor, raio, forca)                   string de filtro CSS de brilho (glow) para guiar o olho
-//   cortina.iris / diagonal / persiana / barra  varridas (wipes) com direção clara, por clip-path ou máscara
+//   cortina.iris / diagonal / persiana / barra / fenda / pixel  varridas e cortes de resolução
+//   transferirTinta(canvas, mascA, mascB, ...)  transferência de tinta por curva de Morton (Z-order)
 //   matte(caixa, {texto, ...})                 track matte: a tipografia vira janela para o que está dentro de caixa
 //   paralaxe(camadas, x, y)                    camadas em profundidades diferentes (fator 0.35, 0.7, 1, 1.25...)
 //
@@ -120,7 +121,132 @@ const cortina = {
     const ins = { baixo: `${q}% 0 0 0`, cima: `0 0 ${q}% 0`, esq: `0 ${q}% 0 0`, dir: `0 0 0 ${q}%` }[de];
     el.style.clipPath = p >= 1 ? '' : `inset(${ins})`;
   },
+  // fenda: abre uma fenda a partir de `pivo` (0..1) revelando a cena nova em escala 1:1 no meio
+  // (adaptado de Leonxlnx/cinetic fx.py split, licença MIT).
+  fenda(elNova, p, { eixo = 'x', pivo = 0.5 } = {}) {
+    if (p <= 0) { elNova.style.clipPath = 'inset(50% 50% 50% 50%)'; return; }
+    if (p >= 1) { elNova.style.clipPath = ''; return; }
+    const s = p * p * (3 - 2 * p);
+    const antes = (pivo * (1 - s)) * 100;
+    const depois = ((1 - pivo) * (1 - s)) * 100;
+    elNova.style.clipPath = eixo === 'y' ? `inset(${antes}% 0 ${depois}% 0)` : `inset(0 ${depois}% 0 ${antes}%)`;
+  },
+  // pixel: corte por resolução em potências de 2 (pixeliza A até `pico`, troca seco para B e resolve sem dissolve;
+  // adaptado de Leonxlnx/cinetic fx.py coarse_cut, licença MIT).
+  pixel: (() => {
+    let _svg = null, _flood = null, _tile = null, _morph = null, _id = 'cortinaPixel0';
+    function garantirFiltro() {
+      if (_svg) return;
+      const ns = 'http://www.w3.org/2000/svg';
+      _svg = document.createElementNS(ns, 'svg');
+      _svg.setAttribute('width', 0); _svg.setAttribute('height', 0); _svg.style.position = 'absolute';
+      _svg.innerHTML = `<filter id="${_id}" x="0" y="0" width="100%" height="100%">
+        <feFlood x="0" y="0" width="2" height="2"/>
+        <feComposite width="8" height="8"/>
+        <feTile result="grade"/>
+        <feComposite in="SourceGraphic" in2="grade" operator="in"/>
+        <feMorphology operator="dilate" radius="4"/>
+      </filter>`;
+      document.body.appendChild(_svg);
+      [_flood, _tile, , , _morph] = _svg.querySelector('filter').children;
+    }
+    return (elSai, elEntra, p, { celula = 32, pico = 0.42 } = {}) => {
+      if (p <= 0) { elSai.style.display = ''; elSai.style.filter = ''; elEntra.style.display = 'none'; elEntra.style.filter = ''; return; }
+      if (p >= 1) { elSai.style.display = 'none'; elSai.style.filter = ''; elEntra.style.display = ''; elEntra.style.filter = ''; return; }
+      garantirFiltro();
+      const emA = p < pico;
+      const u = emA ? p / pico : (1 - p) / (1 - pico);
+      const nivel = Math.max(1, 1 << Math.round(u * Math.log2(Math.max(2, celula))));
+      const ativo = emA ? elSai : elEntra;
+      const outro = emA ? elEntra : elSai;
+      outro.style.display = 'none'; outro.style.filter = '';
+      ativo.style.display = '';
+      if (nivel <= 1) { ativo.style.filter = ''; return; }
+      const amostra = Math.max(1, Math.round(nivel * 0.34));
+      _flood.setAttribute('width', String(amostra));
+      _flood.setAttribute('height', String(amostra));
+      _tile.setAttribute('width', String(nivel));
+      _tile.setAttribute('height', String(nivel));
+      _morph.setAttribute('radius', String(Math.ceil(nivel / 2)));
+      ativo.style.filter = `url(#${_id})`;
+    };
+  })(),
 };
+
+// ------------------------------------------------------------------ transferência de tinta (Morton Z-order)
+// Quebra a silhueta mascA em pontos ordenados por curva de Morton (mantendo vizinhança espacial) e pousa em mascB
+// sobre um <canvas> 2D. mascA e mascB: { w, h, dados: Uint8Array|Float32Array (opacidade > 0) }.
+// Adaptado de Leonxlnx/cinetic fx.py Transfer (licença MIT). Função pura de p (0..1).
+function _espalharBits(n) {
+  n = (n | (n << 8)) & 0x00ff00ff;
+  n = (n | (n << 4)) & 0x0f0f0f0f;
+  n = (n | (n << 2)) & 0x33333333;
+  return (n | (n << 1)) & 0x55555555;
+}
+function _amostrarMorton(masc, qtd, r) {
+  const { w, h, dados } = masc;
+  const pts = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const v = dados[y * w + x];
+      if (v > 0) {
+        const codigo = _espalharBits(Math.floor(x * 65535 / Math.max(1, w))) | (_espalharBits(Math.floor(y * 65535 / Math.max(1, h))) << 1);
+        pts.push([codigo, x, y, v]);
+      }
+    }
+  }
+  if (!pts.length) return [];
+  pts.sort((a, b) => a[0] - b[0]);
+  const out = new Float32Array(qtd * 2);
+  const passo = pts.length / qtd;
+  for (let i = 0; i < qtd; i++) {
+    const idx = Math.min(pts.length - 1, Math.floor((i + r()) * passo));
+    out[i * 2] = pts[idx][1] + (r() - 0.5) * 0.9;
+    out[i * 2 + 1] = pts[idx][2] + (r() - 0.5) * 0.9;
+  }
+  return out;
+}
+
+function transferirTinta(canvas, mascA, mascB, { pontos = 1800, semente = 7, atraso = 0.25, curva = [0, -24], dispersao = 6, cor = '#111', raio = 1.6 } = {}) {
+  const r = rng(semente);
+  const ini = _amostrarMorton(mascA, pontos, r);
+  const fim = _amostrarMorton(mascB, pontos, r);
+  const n = Math.min(ini.length, fim.length) / 2;
+  const arcos = new Float32Array(n * 2);
+  const atrasos = new Float32Array(n);
+  let xMin = Infinity, xMax = -Infinity;
+  for (let i = 0; i < n; i++) { if (ini[i * 2] < xMin) xMin = ini[i * 2]; if (ini[i * 2] > xMax) xMax = ini[i * 2]; }
+  const spanX = Math.max(1, xMax - xMin);
+  for (let i = 0; i < n; i++) {
+    arcos[i * 2] = curva[0] + (r() + r() - 1) * dispersao;
+    arcos[i * 2 + 1] = curva[1] + (r() + r() - 1) * dispersao;
+    atrasos[i] = atraso * (0.7 * ((ini[i * 2] - xMin) / spanX) + 0.3 * r());
+  }
+  const ctx = canvas.getContext('2d');
+  return {
+    pontos(p) {
+      const out = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) {
+        const u0 = c01((p - atrasos[i]) / Math.max(1e-4, 1 - atraso));
+        const u = u0 * u0 * (3 - 2 * u0);
+        const arco = 4 * u * (1 - u);
+        out[i * 2] = ini[i * 2] + (fim[i * 2] - ini[i * 2]) * u + arcos[i * 2] * arco;
+        out[i * 2 + 1] = ini[i * 2 + 1] + (fim[i * 2 + 1] - ini[i * 2 + 1]) * u + arcos[i * 2 + 1] * arco;
+      }
+      return out;
+    },
+    seek(p) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const pts = this.pontos(p);
+      ctx.fillStyle = cor;
+      for (let i = 0; i < n; i++) {
+        ctx.beginPath();
+        ctx.arc(pts[i * 2], pts[i * 2 + 1], raio, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
+  };
+}
 
 // ------------------------------------------------------------------ track matte
 // A tipografia recorta caixa (que contém a cena de dentro: DOM, vídeo ou canvas 3D).

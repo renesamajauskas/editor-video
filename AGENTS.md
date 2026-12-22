@@ -43,7 +43,7 @@ palavras simples, sugira uma parecida com português completo e espere a decisã
 
 | Pasta | O que é |
 |---|---|
-| `editor/etapas/` | etapas 00 a 11 (Python), `analisar-ritmo.py`, `desempenho.py` (ajusta ao computador), `pastas.py` (onde fica cada arquivo) e `limpar.py` |
+| `editor/etapas/` | etapas 00 a 11 (Python), `analisar-ritmo.py`, `analisar-musica.py` (BPM/virada/`grade.js`), `estudar-referencia.py` (comparador A/B e gancho no mudo), `auditar-video.py` (pós-render + player A/B), `auditar-som.py` (loudness, fase mono e sincronia), `ouvir-mix.py` (sala A/B nivelada), `desempenho.py` (ajusta ao computador), `pastas.py` (onde fica cada arquivo) e `limpar.py` |
 | `editor/motion/` | motor das animações: `render.mjs`, `musica.py` (fundo rápido), `compor.py` (trilha composta), `sfx.mjs`, `motor/`, `exemplos/`, `modelo-cena.html`, `modelos/` (3D), `profundidade/` (foto com profundidade) e `luz-real/` (Blender e Kaggle) |
 | `editor/docs/` | `FASES.md` (ordem do trabalho, aprovações e julgadores), `CRITERIOS.md` (o que faz um vídeo bom), `PROCESSO.md` (os comandos), `BRIEFING.md` (perguntas antes de criar animações), `LEGENDAS.md`, `RITMO.md`, `DESEMPENHO.md`, `MOTION.md` (regras de motion), `julgadores/` (fichas dos revisores) e `motion/` (capítulos de motion, lidos sob demanda a partir de `motion/LEIA-ANTES.md`) |
 | `editor/verificar.py` | checagem e instalação do ambiente |
@@ -82,7 +82,7 @@ O agente não ouve áudio. Tudo o que depende de ouvido ou de gosto passa pelo u
 ## Revisores (julgadores)
 
 Se a sua ferramenta abre ajudantes (no Claude Code, a ferramenta Agent), cada fase chama os julgadores dela, como diz a
-seção "Julgadores" de `editor/docs/FASES.md`: história e fala na fase da fala, rascunho no rascunho, movimento e imagem
+seção "Julgadores" de `editor/docs/FASES.md`: história e fala na fase da fala, rascunho no rascunho, movimento, imagem e som
 no acabamento. Eles começam do zero, leem só `editor/docs/julgadores/comum.md` e a ficha deles, e só apontam. Sem
 ajudantes, faça a conferência da parte 3 do `CRITERIOS.md` e avise que a peça não passou por julgador.
 

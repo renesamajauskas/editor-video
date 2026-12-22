@@ -18,7 +18,7 @@ Três caminhos, decididos no briefing:
 
 1. **Sem música.** Muitas vezes é o certo (voz forte, assunto sério).
 2. **Fundo rápido sob a voz:** `09-motion-graphics.py <nome> --musica --estilo-musica lofi|calmo|vibrante`. Andamento fixo.
-3. **Trilha composta para a peça:** para vídeo só de motion, showreel ou abertura, quando a música conta. Escreva `videos/<nome>/motion/trilha.py` com o `compor.py` (exemplo completo em `exemplos/acabamento-3d/trilha.py`) e rode `09-motion-graphics.py <nome> --trilha trilha.py`. Uma faixa nova feita fora para a peça também entra: `--trilha minha-faixa.wav`.
+3. **Trilha composta para a peça:** para vídeo só de motion, showreel ou abertura, quando a música conta. Escreva `videos/<nome>/motion/trilha.py` com o `compor.py` (exemplo completo em `exemplos/acabamento-3d/trilha.py`) e rode `09-motion-graphics.py <nome> --trilha trilha.py`. Uma faixa nova feita fora para a peça também entra: `--trilha minha-faixa.wav`. Para faixas externas, rode `python editor/etapas/analisar-musica.py <faixa> --duracao <s> --virada <seg> --grade videos/<nome>/motion/grade.js` para descobrir o BPM real, o melhor `--inicio` onde a música cresce na virada e gerar os envelopes de bandas (`reagirBanda(t, 'grave' | 'medio' | 'agudo')` no `motor.js`). Para comparar 2 ou mais músicas/mixagens no mesmo volume e testar no modo alto-falante de celular, use `ouvir-mix.py`.
 
 **Regra:** a música nunca é acelerada, desacelerada, esticada ou reaproveitada para caber nos cortes. O andamento é fixo e a **edição cai na grade da música**: a cena marca tudo em compassos (`tc(compasso, batida)` a partir de `window.GRADE`).
 

@@ -41,9 +41,109 @@ O vídeo passa por três fases, e cada uma termina com a aprovação da pessoa:
 
 Entre uma fase e outra, revisores (os **julgadores**) olham a peça do zero e apontam o que falha, com nota e prova.
 
+### Mapa completo do fluxo (início ao fim)
+
+```mermaid
+flowchart TD
+    INICIO(["Início da sessão\nverificar.py --se-preciso"]) --> ENTRADA{"Qual é o material?"}
+
+    %% --- ENTRADAS ---
+    ENTRADA -->|"Várias tomadas"| E00["00-montar-tomadas.py\nTranscreve todas, analisar-ritmo.py,\nmontagem.json + --ouvir"]
+    ENTRADA -->|"1 gravação"| E01["01 extrair áudio -> 02 transcrever\nParakeet local + vocabulario.md"]
+    ENTRADA -->|"Sem gravação\n(só animação)"| C_PREP["09-motion-graphics.py\n--preparar --sem-video --duracao N"]
+
+    E01 --> E03["03-remover-silencios.py\nCorta pausas mortas"]
+    E03 --> E04["04-remover-erros.py\n--sugerir + validação de ouvido"]
+
+    %% --- FASE 1: FALA ---
+    subgraph FASE1["Fase 1: Fala (vídeo gravado)"]
+        direction TB
+        E05["05-suavizar-cortes.py\nPunch-in/out, J/L-cut, rosto"]
+        E06["06-tratar-audio.py\nDeepFilterNet, EQ, -16 LUFS,\n--comparar-timbres de ouvido"]
+        E07["07-ajustar-ritmo.py (opcional)\nAcelera trechos arrastados + --aplicar"]
+        J_FALA["Julgadores: História + Fala\n+ Aprovação de ouvido"]
+        ENT_FALA["11-entregar.py --fase fala\nTranscrição, voz e sem-animacao.mp4"]
+        E05 --> E06 --> E07 --> J_FALA --> ENT_FALA
+    end
+
+    E00 --> E05
+    E04 --> E05
+
+    ENT_FALA --> CAMINHO{"Qual caminho seguir?"}
+
+    %% --- CAMINHO A: LEGENDA PURA ---
+    subgraph CAMA["Caminho A: Legenda pura"]
+        direction TB
+        A_COMP["comparar-legendas.py\nEscolhe estilo + 08 SRT (opcional)"]
+        A_LEG["09-adicionar-legendas.py\nFINAL-legenda.mp4 (área segura)"]
+        A_MUS["10-adicionar-musica.py (opcional)\nTrilha com ducking sob a voz"]
+        A_COMP --> A_LEG --> A_MUS
+    end
+
+    CAMINHO -->|"A. Só legenda"| A_COMP
+
+    %% --- PREPARO DOS CAMINHOS B E C ---
+    CAMINHO -->|"B. Gravado + Motion"| B_PREP["09-motion-graphics.py --preparar\nGera dados.js, roteiro.txt e cena.html"]
+    C_PREP --> TRILHA_C["Trilha primeiro (andamento fixo)\ncompor.py ou analisar-musica.py\n(--virada + grade.js com bandas)"]
+
+    %% --- FASE 2: RASCUNHO ---
+    subgraph FASE2["Fase 2: Rascunho (Caminhos B e C)"]
+        direction TB
+        REF["estudar-referencia.py (opcional)\n--primeira-impressao (mudo) e --par A/B"]
+        BRIEF["BRIEFING.md (até 2 rodadas)\nDireção visual, tabela de cenas,\nmapa de som e teste de emenda"]
+        RASC["Rascunho em blocos simples\nPrévia ao vivo: render.mjs --previa"]
+        J_RASC["Julgador: Rascunho\n+ Aprovação em movimento"]
+        ENT_RASC["11-entregar.py --fase rascunho"]
+        REF --> BRIEF --> RASC --> J_RASC --> ENT_RASC
+    end
+
+    B_PREP --> REF
+    TRILHA_C --> REF
+
+    %% --- FASE 3: ACABAMENTO ---
+    subgraph FASE3["Fase 3: Acabamento (Motion + Som)"]
+        direction TB
+        CENA["Cena completa em cena.html\nMotor, gestos, efeitos, GSAP, 3D,\ncartoon, foto-profunda, luz real opcional"]
+        SOM["Som e música na grade\nsfx.mjs (alinhamento de ataque), criar-som.py,\nmusica.py / compor.py / analisar-musica.py"]
+        REV["Revisão antes do render\n--folha (QA visual + movimento)\n+ render.mjs --previa"]
+        RENDER["Render paralelo: render.mjs\n--retomar por blocos (SHA-256),\nmaster 2-pass -16 LUFS + limiter 4x\n(+ etapa 10 se houver voz)"]
+        CENA --> SOM --> REV --> RENDER
+    end
+
+    ENT_RASC --> CENA
+
+    %% --- AUDITORIA E JULGADORES FINAIS ---
+    subgraph AUDIT["Auditoria pós-render e Julgadores finais"]
+        direction TB
+        AUD_V["auditar-video.py\nBT.709, PTS, flash, bloco preto, ritmo,\n--tiras, --detalhe 1:1 e --html A/B"]
+        AUD_S["auditar-som.py + ouvir-mix.py\nLUFS, fase mono, bordas, cues,\nsala A/B nivelada + modo celular"]
+        J_FIN["Julgadores: Movimento + Imagem + Som\nfolhas-para-julgar.py + relatórios"]
+        APROV{"Aprovado pela pessoa?"}
+        AUD_V --> J_FIN
+        AUD_S --> J_FIN
+        J_FIN --> APROV
+    end
+
+    A_MUS --> AUD_V
+    A_MUS --> AUD_S
+    RENDER --> AUD_V
+    RENDER --> AUD_S
+    APROV -->|"Ajustes (nota 5 ou 8)"| CENA
+
+    %% --- ENTREGA ---
+    subgraph FIM["Entrega e limpeza"]
+        direction TB
+        ENT_FIN["11-entregar.py --fase final --versao vN\nSalva vídeo, áudio, música, ARQUIVOS.md\ne checagem de volume, pico e clarões"]
+        LIMP["limpar.py --confirmar (opcional)\nEnvia intermediários para a Lixeira"]
+        ENT_FIN --> LIMP
+    end
+
+    APROV -->|"Sim"| ENT_FIN
+```
+
 ### As etapas (scripts em `editor/etapas/`)
 
-| Etapa | O que faz |
+| Etapa / Ferramenta | O que faz |
 |---|---|
 | 00 montar tomadas | Várias gravações: transcreve todas, numera as falas e você escolhe quais entram |
 | 01 extrair áudio | Separa o áudio do vídeo |
@@ -56,6 +156,10 @@ Entre uma fase e outra, revisores (os **julgadores**) olham a peça do zero e ap
 | 08 e 09 | Legenda gravada no vídeo (vários estilos) ou motion graphics feitos em código |
 | 10 adicionar música | Trilha sob a voz, com o volume baixando quando há fala |
 | 11 entregar | Guarda vídeo, voz, música e transcrição e mede o arquivo final (volume, pico e clarões) |
+| `estudar-referencia.py` | Grade cega de primeira impressão no mudo e comparador A/B de referências |
+| `analisar-musica.py` | Estima BPM real, sugere `--inicio` para virada e exporta `grade.js` (grave, médio, agudo) |
+| `auditar-video.py` | Audita MP4 pós-render (BT.709, PTS, flash, bloco preto, ritmo), gera tiras, slit-scan 1:1 e player A/B |
+| `auditar-som.py` e `ouvir-mix.py` | Mede loudness, fase mono, bordas e sincronia dos `CUES`, e abre sala A/B nivelada com modo celular |
 
 ### O motor de animação (`editor/motion/`)
 
@@ -128,6 +232,7 @@ O código próprio deste editor é licenciado para **uso pessoal** (todos os dir
 | DeepFilterNet | MIT/Apache 2.0 | Baixado à parte |
 | FFmpeg, Blender | GPL | Instalados à parte, não acompanham o projeto |
 | Efeitos sintetizados, Kenney e Earshot | CC0 (Kenney/sintetizados), MIT + modelos CC0 (Earshot) | `assets/sound-effects/LEIAME.md` e `earshot/LEIAME.md` |
+| Auditoria pós-render, sala A/B, comparador de referências, análise musical, render retomável e curvas adaptados de [Leonxlnx/cinetic](https://github.com/Leonxlnx/cinetic) | MIT | `editor/etapas/` e `editor/motion/` |
 | Sons do Mixkit e do Pixabay | Proíbem redistribuir | Nunca entram no repositório: ficam só no computador de quem baixou |
 
 ## Privacidade

@@ -17,6 +17,8 @@
 // texto cortado, texto de leitura fora da área segura do Reels (telas 1080x1920) e contraste abaixo de 4,5:1.
 // Texto enfeite fica de fora com o atributo data-decorativo.
 //   opções: --saida arquivo.mp4|.jpg, --colunas 4 (na folha), --sem-sfx, --processos 8,
+//           --retomar (salva blocos de 240 quadros em .cache-render/ com hash SHA-256 para retomar se interrompido),
+//           --bloco 240 (tamanho do bloco no --retomar), --cache <pasta>,
 //           --musica trilha.wav (mistura uma música; para vídeos sem voz, sem o ducking do 10)
 //
 // A página define window.TELA = {w, h} (tamanho de saída), window.seek(t) (pinta o instante t,
@@ -33,8 +35,9 @@
 // Saída padrão: <pasta da cena>/previa.mp4 (ou previa-<inicio>-<fim>.mp4, ou folha.jpg).
 
 import { chromium } from 'playwright';
+import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { availableParallelism, tmpdir, totalmem } from 'node:os';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
@@ -118,6 +121,28 @@ function ffmpeg(argumentos) {
   if (r.status !== 0) throw new Error('o FFmpeg falhou: ffmpeg ' + argumentos.join(' '));
 }
 
+// Mede loudness integrado (LUFS) e true peak (dBTP) via EBU R128 (adaptado de Leonxlnx/cinetic, licença MIT).
+function medirEbur128(arquivo) {
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-v', 'info', '-i', arquivo, '-af', 'ebur128=peak=true', '-f', 'null', '-'],
+    { encoding: 'utf8', maxBuffer: 1 << 24 });
+  const txt = r.stderr || '';
+  const resumo = txt.includes('Summary:') ? txt.split('Summary:').pop() : txt;
+  const lufs = resumo.match(/I:\s+(-?\d+\.\d+)\s+LUFS/);
+  const pico = resumo.match(/Peak:\s+(-?\d+\.\d+)\s+dBFS/);
+  return {
+    lufs: lufs ? Number(lufs[1]) : null,
+    pico: pico ? Number(pico[1]) : null,
+  };
+}
+
+// Lê o start_time do primeiro stream de vídeo para compensar eventuais deslocamentos de mux AAC.
+function inicioStreamVideo(arquivo) {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=start_time', '-of', 'csv=p=0', arquivo],
+    { encoding: 'utf8', timeout: 10000 });
+  const v = Number((r.stdout || '').trim());
+  return Number.isFinite(v) && Math.abs(v) > 0.0005 ? v : 0;
+}
+
 // Servidor local: /<caminho> = arquivo do projeto; /__tmp/<arquivo> = quadros extraídos do vídeo base.
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml',
@@ -163,7 +188,13 @@ const browser = await chromium.launch({ args: GPU });
 const navegadores = [];
 try {
   const page = await abrir(browser);
-  const { TELA, DADOS, CUES, MUSICA } = await page.evaluate(() => ({ TELA: window.TELA, DADOS: window.DADOS, CUES: window.CUES ?? [], MUSICA: window.MUSICA ?? null }));
+  const { TELA, DADOS, CUES, MUSICA, CORTES } = await page.evaluate(() => ({
+    TELA: window.TELA,
+    DADOS: window.DADOS,
+    CUES: window.CUES ?? [],
+    MUSICA: window.MUSICA ?? null,
+    CORTES: window.CORTES ?? null,
+  }));
   await page.setViewportSize({ width: TELA.w, height: TELA.h });
   const placa = await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'); const d = g?.getExtension('WEBGL_debug_renderer_info');
     return d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'sem WebGL'; });
@@ -172,7 +203,9 @@ try {
   const escala = `scale=${TELA.w}:${TELA.h}:flags=lanczos`;
 
   if (opcao('info')) {
-    writeFileSync(resolve(opcao('info')), JSON.stringify({ duracao: DADOS.duracao, fps, CUES, MUSICA }, null, 1));
+    const infoOut = { duracao: DADOS.duracao, fps, CUES, MUSICA };
+    if (Array.isArray(CORTES) && CORTES.length) infoOut.CORTES = CORTES;
+    writeFileSync(resolve(opcao('info')), JSON.stringify(infoOut, null, 1));
     console.log(`  ${CUES.length} efeito(s) sonoro(s) -> ${resolve(opcao('info'))}`);
   } else if (quadros) {
     // Folha de quadros: um PNG por instante, juntados em grade. Em cada instante, o QA visual
@@ -386,33 +419,77 @@ try {
       total = readdirSync(tmp).filter((f) => f.startsWith('v_')).length;
     }
 
-    // Partes em paralelo: cada navegador (um processo do Chromium cada, para os prints não fazerem
-    // fila) renderiza um bloco contínuo de quadros num .mp4 só de vídeo.
+    // Partes em paralelo: sem --retomar, divide em `n` blocos contínuos em tmp.
+    // Com --retomar (ou --cache), divide em blocos fixos de `--bloco` quadros (padrão 240) identificados
+    // por hash SHA-256 dos arquivos da cena, pulando blocos já prontos se um render longo for interrompido
+    // (adaptado de Leonxlnx/cinetic stage.py, licença MIT).
+    const usarCache = args.includes('--retomar') || Boolean(opcao('cache'));
+    const tamBloco = Math.max(30, Number(opcao('bloco', 240)));
     const n = Math.max(1, Math.min(processos, Math.ceil(total / 30)));
     const threadsFf = Math.max(1, Math.min(3, Math.floor(cpus / (n * 2))));
     const cod = escolherCodificador(threadsFf, Boolean(trecho));
-    console.log(`  Perfil: ${ramGb.toFixed(1)} GB RAM, ${cpus} threads -> ${n} processo(s), ${cod.nome}`);
-    console.log(`  Renderizando ${total} quadros em ${n} processo(s)...`);
-    const t0 = Date.now();
-    let feitos = 0, ultimoAviso = 0;
-    const partes = [...Array(n).keys()].map((p) => [Math.floor(total * p / n), Math.floor(total * (p + 1) / n)]);
-    await Promise.all(partes.map(async ([a, b], p) => {
-      const nav = p === 0 ? browser : await chromium.launch({ args: GPU });
-      if (p) navegadores.push(nav);
-      const pg = p === 0 ? page : await abrir(nav);
-      await pg.setViewportSize({ width: TELA.w, height: TELA.h });
-      const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-',
-        '-vf', 'scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv',
-        ...cod.args, '-r', String(fps), join(tmp, `parte_${p}.mp4`)],
-      { stdio: ['pipe', 'inherit', 'inherit'] });
-      const fechou = new Promise((r) => ff.on('close', r));
-      for (let q = a; q < b; q++) {
-        const img = await pintar(pg, inicio + q / fps, DADOS.video ? join(tmp, `v_${String(q + 1).padStart(5, '0')}.jpg`) : null, true);
-        if (!ff.stdin.write(img)) await new Promise((r) => ff.stdin.once('drain', r));
-        if (++feitos - ultimoAviso >= total / 10) { ultimoAviso = feitos; console.log(`  ${Math.round(100 * feitos / total)}%`); }
+
+    let dirPartes = tmp;
+    let blocos;
+    if (usarCache) {
+      const h = createHash('sha256');
+      h.update(JSON.stringify({ w: TELA.w, h: TELA.h, fps, inicio, fim, cod: cod.nome, tamBloco, luzReal: opcao('luz-real') ?? '' }));
+      const extrasCena = readdirSync(pastaCena)
+        .filter((f) => /\.(js|mjs|css|json)$/i.test(f))
+        .sort()
+        .map((f) => join(pastaCena, f));
+      for (const arq of [pagina, ...extrasCena]) {
+        if (existsSync(arq) && statSync(arq).isFile()) { h.update(arq); h.update(readFileSync(arq)); }
       }
-      ff.stdin.end();
-      if ((await fechou) !== 0) throw new Error(`o FFmpeg falhou ao codificar a parte ${p}`);
+      const chave = h.digest('hex').slice(0, 16);
+      const raizCache = opcao('cache') ? resolve(opcao('cache')) : join(pastaCena, '.cache-render');
+      dirPartes = join(raizCache, chave);
+      mkdirSync(dirPartes, { recursive: true });
+      blocos = [];
+      for (let a = 0; a < total; a += tamBloco) {
+        const b = Math.min(total, a + tamBloco);
+        const nome = `bloco_${String(a).padStart(5, '0')}_${String(b).padStart(5, '0')}.mp4`;
+        blocos.push({ a, b, arquivo: join(dirPartes, nome) });
+      }
+    } else {
+      blocos = [...Array(n).keys()].map((p) => ({
+        a: Math.floor(total * p / n),
+        b: Math.floor(total * (p + 1) / n),
+        arquivo: join(tmp, `parte_${p}.mp4`),
+      }));
+    }
+
+    const prontos = usarCache ? blocos.filter((bl) => existsSync(bl.arquivo) && statSync(bl.arquivo).size > 1024) : [];
+    const pendentes = usarCache ? blocos.filter((bl) => !prontos.includes(bl)) : blocos;
+    console.log(`  Perfil: ${ramGb.toFixed(1)} GB RAM, ${cpus} threads -> ${n} processo(s), ${cod.nome}`);
+    if (usarCache) console.log(`  Cache retomável (${dirPartes}): ${prontos.length}/${blocos.length} bloco(s) já prontos`);
+    console.log(`  Renderizando ${pendentes.reduce((s, bl) => s + (bl.b - bl.a), 0)} quadro(s) em ${Math.min(n, Math.max(1, pendentes.length))} processo(s)...`);
+
+    const t0 = Date.now();
+    let feitos = prontos.reduce((s, bl) => s + (bl.b - bl.a), 0), ultimoAviso = feitos, proxIdx = 0;
+    const workers = Math.min(n, pendentes.length);
+    await Promise.all([...Array(workers).keys()].map(async (wIdx) => {
+      const nav = wIdx === 0 ? browser : await chromium.launch({ args: GPU });
+      if (wIdx) navegadores.push(nav);
+      const pg = wIdx === 0 ? page : await abrir(nav);
+      await pg.setViewportSize({ width: TELA.w, height: TELA.h });
+      while (proxIdx < pendentes.length) {
+        const bl = pendentes[proxIdx++];
+        const destinoTmp = usarCache ? bl.arquivo + '.tmp.mp4' : bl.arquivo;
+        const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(fps), '-i', '-',
+          '-vf', 'scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv',
+          ...cod.args, '-r', String(fps), destinoTmp],
+        { stdio: ['pipe', 'inherit', 'inherit'] });
+        const fechou = new Promise((r) => ff.on('close', r));
+        for (let q = bl.a; q < bl.b; q++) {
+          const img = await pintar(pg, inicio + q / fps, DADOS.video ? join(tmp, `v_${String(q + 1).padStart(5, '0')}.jpg`) : null, true);
+          if (!ff.stdin.write(img)) await new Promise((r) => ff.stdin.once('drain', r));
+          if (++feitos - ultimoAviso >= total / 10) { ultimoAviso = feitos; console.log(`  ${Math.round(100 * feitos / total)}%`); }
+        }
+        ff.stdin.end();
+        if ((await fechou) !== 0) throw new Error(`o FFmpeg falhou ao codificar bloco ${bl.a}-${bl.b}`);
+        if (usarCache) renameSync(destinoTmp, bl.arquivo);
+      }
     }));
 
     // Verificação opcional de loop (--verificar-loop): compara primeiro e último quadro via FFmpeg PSNR/diff.
@@ -430,9 +507,15 @@ try {
       }
     }
 
-    // Áudio: voz do vídeo base (se houver) + efeitos sonoros + música (--musica). Sem voz, o volume
-    // final é normalizado aqui (-16 LUFS); com voz, quem cuida disso é o 06/10 (com limitador na soma).
-    writeFileSync(join(tmp, 'partes.txt'), partes.map((_, p) => `file 'parte_${p}.mp4'`).join('\n'));
+    // Áudio: voz do vídeo base (se houver) + efeitos sonoros + música (--musica).
+    // Sem voz com música: ganho estático único (-16 LUFS via ebur128) + limitador com oversampling 4x (192 kHz),
+    // preservando a dinâmica de intros calmas e segurando picos inter-sample do AAC (adaptado de Leonxlnx/cinetic, MIT).
+    // Com voz, quem cuida da normalização é o 06/10; aqui entra só o limitador 4x na soma.
+    writeFileSync(join(tmp, 'partes.txt'), blocos.map((bl) => `file '${bl.arquivo.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
+    const videoConcat = join(tmp, 'video_concat.mp4');
+    ffmpeg(['-f', 'concat', '-safe', '0', '-i', join(tmp, 'partes.txt'), '-c:v', 'copy', videoConcat]);
+    const offsetVideo = inicioStreamVideo(videoConcat);
+
     const entradas = [];
     if (DADOS.audio) entradas.push('-ss', String(inicio), '-t', String(fim - inicio), '-i', DADOS.audio);
     const cues = args.includes('--sem-sfx') ? [] : CUES.filter((c) => c.t >= inicio && c.t < fim);
@@ -442,17 +525,36 @@ try {
     }
     if (opcao('musica')) entradas.push('-ss', String(inicio), '-t', String(fim - inicio), '-i', resolve(opcao('musica')));
     const nAudio = entradas.filter((x) => x === '-i').length;
-    let audio;
-    if (!nAudio) audio = ['-f', 'lavfi', '-t', String(fim - inicio), '-i', 'anullsrc=r=48000:cl=stereo'];
-    const rotulos = [...Array(nAudio).keys()].map((i) => `[${i + 1}:a]`).join('');
-    // Sem voz e sem música, só efeitos: ganho fixo, para os sons manterem o volume uns em relação aos
-    // outros (a normalização de volume puxava um toque discreto até o teto).
-    const final = DADOS.audio ? (nAudio > 1 ? ',alimiter=limit=0.89:level=false,aresample=48000' : '')
-      : opcao('musica') ? ',loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.89:level=false'
-      : ',volume=1.8,alimiter=limit=0.84:level=false,aresample=48000';
-    const mapa = !nAudio ? ['-map', '1:a'] : ['-filter_complex', `${rotulos}amix=inputs=${nAudio}:duration=longest:normalize=0${final}[a]`, '-map', '[a]'];
-    ffmpeg(['-f', 'concat', '-safe', '0', '-i', join(tmp, 'partes.txt'), ...(audio ?? entradas), '-map', '0:v', ...mapa,
-      '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', String(fim - inicio), '-movflags', '+faststart', saida]);
+
+    const durTrecho = fim - inicio;
+    const argsOffset = offsetVideo ? ['-itsoffset', offsetVideo.toFixed(6)] : [];
+    let audioFinalArgs;
+    if (!nAudio) {
+      audioFinalArgs = [...argsOffset, '-f', 'lavfi', '-t', String(durTrecho), '-i', 'anullsrc=r=48000:cl=stereo', '-map', '0:v', '-map', '1:a'];
+    } else if (!DADOS.audio && opcao('musica')) {
+      const mixCru = join(tmp, 'mix_cru.wav');
+      const rotulosMix = [...Array(nAudio).keys()].map((i) => `[${i}:a]`).join('');
+      ffmpeg([...entradas, '-filter_complex', `${rotulosMix}amix=inputs=${nAudio}:duration=longest:normalize=0,aresample=48000[m]`,
+        '-map', '[m]', '-t', String(durTrecho), '-c:a', 'pcm_f32le', mixCru]);
+      const med = medirEbur128(mixCru);
+      const ganho = med.lufs !== null && med.lufs > -60 ? Math.max(-20, Math.min(20, -16.0 - med.lufs)) : 0;
+      const filtroMaster = `volume=${ganho.toFixed(2)}dB,aresample=192000,alimiter=limit=0.74:attack=1:release=60:level=false,aresample=48000`;
+      audioFinalArgs = [...argsOffset, '-i', mixCru, '-map', '0:v', '-map', '1:a', '-af', filtroMaster];
+    } else {
+      const rotulos = [...Array(nAudio).keys()].map((i) => `[${i + 1}:a]`).join('');
+      const entradasAlinhadas = [];
+      for (const item of entradas) {
+        if (item === '-i' && argsOffset.length) entradasAlinhadas.push(...argsOffset);
+        entradasAlinhadas.push(item);
+      }
+      // Sem voz e sem música, só efeitos: ganho fixo, para manter a proporção relativa entre sons discretos e fortes.
+      const final = DADOS.audio
+        ? (nAudio > 1 ? ',aresample=192000,alimiter=limit=0.84:attack=1:release=60:level=false,aresample=48000' : '')
+        : ',volume=1.8,aresample=192000,alimiter=limit=0.80:attack=1:release=60:level=false,aresample=48000';
+      audioFinalArgs = [...entradasAlinhadas, '-filter_complex', `${rotulos}amix=inputs=${nAudio}:duration=longest:normalize=0${final}[a]`, '-map', '0:v', '-map', '[a]'];
+    }
+    ffmpeg(['-i', videoConcat, ...audioFinalArgs,
+      '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', String(durTrecho), '-movflags', '+faststart', saida]);
     console.log(`  ${total} quadros em ${((Date.now() - t0) / 1000).toFixed(0)} s, ${cues.length} efeito(s) sonoro(s) -> ${saida}`);
   }
 } finally {

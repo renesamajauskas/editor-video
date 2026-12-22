@@ -32,9 +32,12 @@ Duas regras que o `checarCadeia` confere:
 
 `pintar(el, {x, y, s, sx, sy, r, o, est, ang, vx, vy, blur, ox, oy, ...css})` reescreve o transform inteiro: passe sempre `x` e `y`, senão a posição volta a zero. `est`/`ang` estica na direção do movimento mantendo a área. `vx`/`vy` (px/s) ligam o desfoque de movimento só quando é rápido. `esticaPelaVelocidade(vx, vy)` calcula o esticamento a partir da velocidade.
 
-## Vizinhos e grupos
+## Vizinhos, grupos e continuidade entre cortes
 
 - `pancada(t, t0, dur, zeta)`: resposta de mola a um impulso. Vizinho que leva o tranco, botão que afunda.
+- `carregarVelocidade(t, t0, v0, dur)`: passagem de velocidade através de um corte. Em `t0` a cena entra com a velocidade `v0` da cena anterior e desacelera exponencialmente até chegar em `0` em `t0 + dur` (use como `alvo + carregarVelocidade(...)`).
+- `seguir(t, alvos, meiaVida)`: troca de alvo no meio do movimento mantendo continuidade de velocidade ($C^1$) e sem passar do ponto (aceita números ou objetos `[[t0, {x, y}], ...]`).
+- `caminhoSuave(t, chaves)`: spline Hermite monótona (Fritsch-Carlson) passando por 3 ou mais pontos sem parar nem dar overshoot no meio.
 - `DEFASAGEM`: nada de um grupo começa junto. `linear`, `centro`, `ponto` (onda de choque a partir do impacto), `diagonal`, `curva`, `semente` (espalha sem `Math.random`), `caber` (a fila nunca demora demais).
 
 ## Temperamento

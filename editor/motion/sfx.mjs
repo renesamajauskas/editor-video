@@ -236,19 +236,100 @@ function carregar(arquivo) {
 }
 
 // Sons gravados chamados pelo nome: cada pasta de assets/sound-effects pode ter um nomes.json,
-// {"nome": "arquivo.mp3"} ou {"nome": ["um.mp3", "dois.mp3"]} (variações, usadas em rodízio).
-// Um nome igual ao de um som de código toma o lugar dele.
+// {"nome": "arquivo.mp3"}, {"nome": ["um.mp3", "dois.mp3"]} ou {"nome": {"arquivo": "um.wav", "lead_ms": 35}}
+// (variações são usadas em rodízio). Um nome igual ao de um som de código toma o lugar dele.
+function normalizarItemGravado(basePasta, item) {
+  if (typeof item === 'string') return { caminho: join(basePasta, item), lead_ms: null };
+  if (item && typeof item === 'object' && typeof item.arquivo === 'string') {
+    const lead = Number.isFinite(Number(item.lead_ms)) ? Number(item.lead_ms) : null;
+    return { caminho: join(basePasta, item.arquivo), lead_ms: lead };
+  }
+  return null;
+}
+
 function sonsGravados() {
   const base = join(RAIZ, 'assets', 'sound-effects'), mapa = {};
   if (!existsSync(base)) return mapa;
   for (const pasta of readdirSync(base)) {
-    const indice = join(base, pasta, 'nomes.json');
+    const dirPasta = join(base, pasta);
+    const indice = join(dirPasta, 'nomes.json');
     if (!existsSync(indice)) continue;
-    for (const [nome, arqs] of Object.entries(JSON.parse(readFileSync(indice, 'utf8').replace(/^\uFEFF/, ''))))
-      mapa[nome] = [arqs].flat().map((a) => join(base, pasta, a)).filter(existsSync);
+    for (const [nome, arqs] of Object.entries(JSON.parse(readFileSync(indice, 'utf8').replace(/^\uFEFF/, '')))) {
+      mapa[nome] = [arqs].flat()
+        .map((a) => normalizarItemGravado(dirPasta, a))
+        .filter((x) => x && existsSync(x.caminho));
+    }
     for (const nome in mapa) if (!mapa[nome].length) delete mapa[nome];
   }
   return mapa;
+}
+
+// Mede o instante do ataque audível (ms) de um efeito gravado, para alinhar o transiente ao quadro visual
+// em vez do início do arquivo (adaptado de Leonxlnx/cinetic, licença MIT).
+// Usa janelas de 1 ms de RMS, média móvel de 5 ms contra base atrasada de 20 ms, e recua até -20 dB do pico local.
+export function medirAtaqueMs(amostras, sr = SR) {
+  const passo = Math.max(1, Math.round(sr / 1000));
+  const nMs = Math.floor(amostras.length / passo);
+  if (nMs < 3) return 0;
+  const rms = new Float32Array(nMs);
+  let picoGlobal = 0;
+  for (let k = 0; k < nMs; k++) {
+    let soma = 0;
+    const base = k * passo;
+    for (let i = 0; i < passo; i++) {
+      const v = amostras[base + i];
+      soma += v * v;
+      if (Math.abs(v) > picoGlobal) picoGlobal = Math.abs(v);
+    }
+    rms[k] = Math.sqrt(soma / passo);
+  }
+  if (picoGlobal < 1e-6) return 0;
+
+  // Média móvel de 5 ms e linha de base anterior de 20 ms (defasada 4 ms) para detectar subida real.
+  const sm = new Float32Array(nMs);
+  for (let k = 0; k < nMs; k++) {
+    let s = 0;
+    for (let d = -2; d <= 2; d++) s += rms[Math.max(0, Math.min(nMs - 1, k + d))];
+    sm[k] = s / 5;
+  }
+  const ataque = new Float32Array(nMs);
+  let maxAtaque = 0;
+  for (let k = 0; k < nMs; k++) {
+    let s = 0;
+    for (let d = 5; d <= 24; d++) s += k - d >= 0 ? sm[k - d] : 0;
+    const a = Math.max(0, sm[k] - s / 20);
+    ataque[k] = a;
+    if (a > maxAtaque) maxAtaque = a;
+  }
+  if (maxAtaque < 1e-6) return 0;
+
+  // Escolhe o primeiro ataque forte (>= 35% do máximo) para não pular batidas iniciais em sons repetidos.
+  let idx = 0;
+  const limiar = maxAtaque * 0.35;
+  for (let k = 0; k < nMs; k++) {
+    if (ataque[k] >= limiar) {
+      let best = k;
+      const fimJanela = Math.min(nMs, k + 25);
+      for (let m = k + 1; m < fimJanela; m++) if (ataque[m] > ataque[best]) best = m;
+      idx = best;
+      break;
+    }
+  }
+
+  // Encontra o pico local de RMS nos próximos 10 ms e recua até 9,5% dele (-20,4 dB).
+  let j = idx;
+  const limPico = Math.min(nMs, idx + 10);
+  for (let m = idx + 1; m < limPico; m++) if (rms[m] > rms[j]) j = m;
+  const porta = 0.095 * rms[j];
+  const minRecuo = Math.max(0, idx - 26);
+  while (j > minRecuo && rms[j - 1] >= porta) j--;
+
+  let amostra = j * passo;
+  const fimBloco = Math.min(amostras.length, (j + 1) * passo);
+  for (let i = j * passo; i < fimBloco; i++) {
+    if (Math.abs(amostras[i]) >= porta) { amostra = i; break; }
+  }
+  return +(amostra * 1000 / sr).toFixed(2);
 }
 
 // Arquivos de fontes diferentes chegam com volumes muito diferentes: iguala o volume da parte que soa,
@@ -262,6 +343,16 @@ function nivelar(a) {
   return a.map((v) => v * ganho);
 }
 
+function resolverLeadMs(som, cue, leadConfig = null) {
+  if (cue.alinharAtaque === false) return 0;
+  const explicito = cue.lead_ms ?? cue.ataque_ms ?? leadConfig;
+  if (Number.isFinite(Number(explicito))) return Math.max(0, Number(explicito));
+  // Auto-alinhamento só em efeitos curtos (<= 3 s) com ataque inicial até 350 ms; ambientes longos ficam no t original.
+  if (som.length / SR > 3.0) return 0;
+  const medido = medirAtaqueMs(som);
+  return medido >= 3 && medido <= 350 ? medido : 0;
+}
+
 export function sintetizar(cues, duracao) {
   const gravados = sonsGravados(), vez = {};
   const cache = {};
@@ -269,18 +360,31 @@ export function sintetizar(cues, duracao) {
   const L = new Float32Array(n), R = new Float32Array(n);
   for (let idx = 0; idx < cues.length; idx++) {
     const c = cues[idx];
-    let som;
-    if (c.arquivo) som = cache['@' + c.arquivo] ??= carregar(c.arquivo);
-    else if (gravados[c.tipo]) {
-      const lista = gravados[c.tipo], arq = lista[(vez[c.tipo] = (vez[c.tipo] ?? -1) + 1) % lista.length];
-      som = cache['#' + arq] ??= nivelar(carregar(arq));
+    let som, leadMs = 0;
+    if (c.arquivo) {
+      const entrada = cache['@' + c.arquivo] ??= (() => {
+        const s = carregar(c.arquivo);
+        return { som: s, autoLead: s.length / SR <= 3.0 ? medirAtaqueMs(s) : 0 };
+      })();
+      som = entrada.som;
+      leadMs = resolverLeadMs(som, c, entrada.autoLead >= 3 && entrada.autoLead <= 350 ? entrada.autoLead : 0);
+    } else if (gravados[c.tipo]) {
+      const lista = gravados[c.tipo], item = lista[(vez[c.tipo] = (vez[c.tipo] ?? -1) + 1) % lista.length];
+      const entrada = cache['#' + item.caminho] ??= (() => {
+        const s = nivelar(carregar(item.caminho));
+        const autoLead = item.lead_ms ?? (s.length / SR <= 3.0 ? medirAtaqueMs(s) : 0);
+        return { som: s, lead: item.lead_ms ?? (autoLead >= 3 && autoLead <= 350 ? autoLead : 0) };
+      })();
+      som = entrada.som;
+      leadMs = resolverLeadMs(som, c, entrada.lead);
     } else {
       if (!SONS[c.tipo]) console.warn(`  [aviso de som] "${c.tipo}" não existe: usei um clique`);
       // Semente determinística por evento: repetições do mesmo efeito (ex.: whoosh) soam orgânicas em vez de cópias idênticas.
       const semente = c.semente ?? (42 + idx * 9973);
       som = (SONS[c.tipo] ?? SONS.click).gerar(ruido(semente), c);
+      if (Number.isFinite(Number(c.lead_ms ?? c.ataque_ms))) leadMs = Math.max(0, Number(c.lead_ms ?? c.ataque_ms));
     }
-    const inicio = Math.floor(c.t * SR), vol = c.vol ?? 1, pan = c.pan ?? 0;
+    const inicio = Math.floor((c.t - leadMs / 1000) * SR), vol = c.vol ?? 1, pan = c.pan ?? 0;
     const gl = vol * Math.sqrt((1 - pan) / 2) * Math.SQRT2, gr = vol * Math.sqrt((1 + pan) / 2) * Math.SQRT2;
     for (let i = 0; i < som.length && inicio + i < n; i++) if (inicio + i >= 0) { L[inicio + i] += som[i] * gl; R[inicio + i] += som[i] * gr; }
   }

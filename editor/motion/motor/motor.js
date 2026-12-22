@@ -244,6 +244,20 @@ function pulso(t, decaimento = 9) {
   return Math.exp(-decaimento * (t - BATIDAS[k])) * (k % 4 === 0 ? 1 : 0.55);
 }
 
+// Reação determinística a uma faixa de frequência da música ('grave', 'medio' ou 'agudo'),
+// lendo os envelopes gerados em window.GRADE.bandas por analisar-musica.py (adaptado de Leonxlnx/cinetic, MIT).
+// Sem GRADE.bandas, cai de forma limpa no pulso(t) da grade de batidas.
+function reagirBanda(t, banda = 'grave', { ganho = 1 } = {}) {
+  const b = window.GRADE?.bandas;
+  const serie = b?.[banda];
+  if (!Array.isArray(serie) || !serie.length || !(b.passo > 0)) return pulso(t) * ganho;
+  const pos = Math.max(0, t / b.passo);
+  const i = Math.min(serie.length - 1, Math.floor(pos));
+  const j = Math.min(serie.length - 1, i + 1);
+  const u = pos - i;
+  return ((1 - u) * serie[i] + u * serie[j]) * ganho;
+}
+
 // ------------------------------------------------------------------------------------------
 // Vídeo base: um retângulo que nunca corta, só muda de forma (tela cheia <-> cartão)
 // ------------------------------------------------------------------------------------------

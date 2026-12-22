@@ -68,7 +68,7 @@ Parte disso já foi respondida na fase da fala: leia o `andamento.md` e pergunte
    novas), cada uma com nome e uma linha de descrição, mais a opção "tenho uma referência" (link,
    print, perfil, capa de revista, marca). Recomende uma, ligada às respostas da rodada 1.
    Com referência: extraia paleta, fontes, ritmo e entradas de texto, e diga em 3 linhas o que vai
-   pegar dela (nunca o conteúdo, logo ou personagens).
+   pegar dela (nunca o conteúdo, logo ou personagens). Para estudar o timing exato de um vídeo de referência (ou comparar com o nosso rascunho lado a lado, mesmo com FPS diferentes), rode `python editor/etapas/estudar-referencia.py <ref.mp4> <nosso.mp4> --par <segA> <segB> --som -o videos/<nome>/previas/comparar-ref`. Para testar se a abertura se explica no mudo, use `--primeira-impressao`.
 6. **O que evitar?** Esta pergunta aceita várias escolhas; sugira as que mais apareceram nos últimos
    vídeos. Exemplos: caixa escura na legenda · fundo de papel · carimbo · vídeo em cartão (PIP) ·
    B-roll que esconde o rosto · efeitos sonoros · itálico serifado · muitas cores.
@@ -110,6 +110,12 @@ Depois, a tabela. Mostre com o rascunho e espere o ok (ou os cortes e trocas):
 | ... | ... | ... | cena nova: descrever em 1 linha | ... | ... | ... |
 
 A coluna "Câmera" diz o movimento, por que ele existe, onde começa, em que palavra chega e o que não muda ("Direção de câmera" em [motion/camera-e-transicoes.md](motion/camera-e-transicoes.md)). "Parada" é uma resposta boa. A coluna "Por que encaixa" diz em uma frase o papel do elemento e como ele conversa com o resto. Se não houver frase honesta para escrever, o elemento sai.
+
+**Teste de emenda (para cada troca de cena relevante).** Evite 2 cortes secos sem motivo ou 2 movimentos de câmera `aproximação/recuo/zoom` seguidos; declare o que atravessa a emenda:
+
+| Instante | Sai (cena A) | Entra (cena B) | O que atravessa o corte | Tipo de passagem | Na palavra/batida? |
+|---|---|---|---|---|---|
+| 18,5 s | Pessoa em tela cheia | Lista com cartão PIP | O próprio vídeo recolhe para o topo enquanto os itens entram | Cartão que recolhe | Sim, na palavra "consequências" |
 
 **Mapa de som (a coluna Som).** Sugira o som pelo que acontece na tela e explique em uma linha; a pessoa
 aprova, troca ou tira. Silêncio também é escolha.

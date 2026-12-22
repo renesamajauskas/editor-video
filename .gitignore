@@ -12,6 +12,7 @@
 node_modules/
 __pycache__/
 *.pyc
+.cache-render/
 
 # Programas de terceiros: baixados na instalação (veja editor/requirements.txt e 06-tratar-audio.py)
 /ferramentas/*

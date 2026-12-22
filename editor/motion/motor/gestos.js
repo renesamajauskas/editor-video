@@ -12,6 +12,9 @@
 //   definirObturador(graus)     regra do ângulo de obturador do motion blur (padrão 180°, cinema)
 //   pintar(el, p)               aplica posição, escala, giro, esticamento na direção do movimento e desfoque
 //   pancada(t, t0, ...)         resposta de mola a um impulso (vizinhos que reagem, botão que afunda)
+//   carregarVelocidade(...)     passagem de velocidade através de um corte (desacelera de v0 até 0)
+//   seguir(t, alvos, meiaVida)  troca de alvo no meio do voo sem salto nem overshoot (C1 contínuo)
+//   caminhoSuave(t, chaves)     spline Hermite monótona (Fritsch-Carlson) passando por 3+ pontos sem parar
 //   DEFASAGEM                   atrasos de grupo: linear, centro, ponto, diagonal, curva, com semente
 //   cameraMundo(el, ...)        câmera em camadas: deriva, movimentos, tremor por impacto, zoom em log
 //   cameraViva(el, ...)         atalho com deriva contínua ligada pelo temperamento (sem quadro morto)
@@ -491,3 +494,79 @@ function tempoDeLeitura(texto, { falado = false, numero = false } = {}) {
 // respiração) deve ter período que divide o loop. respiraLoop dá um seno que fecha certinho.
 const tempoLoop = (t, periodo) => ((t % periodo) + periodo) % periodo;
 const respiraLoop = (t, periodo, voltas = 1, fase = 0) => Math.sin((2 * Math.PI * voltas * t) / periodo + fase);
+
+// ------------------------------------------------------------------------------------------
+// Primitivas de continuidade entre cortes e múltiplos pontos (adaptadas de Leonxlnx/cinetic, MIT).
+// Todas são funções puras de t (em segundos).
+// ------------------------------------------------------------------------------------------
+
+// Passagem de velocidade através de um corte: em t = t0 a cena entra em -v0*(dur/4) com velocidade v0
+// (unidades/s) e desacelera exponencialmente até chegar em 0 em t0 + dur. Some ao alvo final: alvo + carregarVelocidade(...).
+function carregarVelocidade(t, t0, v0, dur = 0.6) {
+  if (dur <= 0) return 0;
+  const dt = t - t0;
+  const tau = dur / 4;
+  if (dt <= 0) return -v0 * tau;
+  if (dt >= dur - 1e-9) return 0;
+  return (-v0 * tau * (Math.exp(-dt / tau) - Math.exp(-4))) / (1 - Math.exp(-4));
+}
+
+// Curva criticamente amortecida a partir do repouso (velocidade inicial 0, zero overshoot, cauda exponencial).
+// meiaVida: tempo (s) até percorrer metade do caminho (~99% em 4 meias-vidas).
+function assentar(dt, meiaVida = 0.25) {
+  if (dt <= 0) return 0;
+  const x = (dt * 1.6783469900166608) / Math.max(1e-4, meiaVida);
+  return 1 - (1 + x) * Math.exp(-x);
+}
+
+// Seguir alvos com continuidade de velocidade (C1) e zero overshoot, mesmo mudando de destino no meio do voo.
+// alvos: [[t0, valor0], [t1, valor1], ...] (valor pode ser número ou objeto de números).
+function seguir(t, alvos, meiaVida = 0.25) {
+  if (!alvos?.length) return 0;
+  if (typeof alvos[0][1] === 'number') {
+    let v = alvos[0][1];
+    for (let i = 1; i < alvos.length; i++) v += (alvos[i][1] - alvos[i - 1][1]) * assentar(t - alvos[i][0], meiaVida);
+    return v;
+  }
+  const v = { ...alvos[0][1] };
+  for (let i = 1; i < alvos.length; i++) {
+    const a = assentar(t - alvos[i][0], meiaVida);
+    for (const k in v) v[k] += (alvos[i][1][k] - alvos[i - 1][1][k]) * a;
+  }
+  return v;
+}
+
+// Spline Hermite cúbica monótona (tangentes de Fritsch-Carlson): passa por 3+ pontos sem parar nem dar overshoot.
+// chaves: [[t0, v0], [t1, v1], ...] ordenadas por t (v pode ser número ou objeto de números).
+function _hermiteEscalar(t, ts, vs) {
+  const n = ts.length;
+  if (t <= ts[0]) return vs[0];
+  if (t >= ts[n - 1]) return vs[n - 1];
+  const h = [], d = [];
+  for (let i = 0; i < n - 1; i++) {
+    h[i] = Math.max(1e-6, ts[i + 1] - ts[i]);
+    d[i] = (vs[i + 1] - vs[i]) / h[i];
+  }
+  const m = new Array(n).fill(0);
+  for (let i = 1; i < n - 1; i++) {
+    if (d[i - 1] * d[i] > 0) {
+      const w1 = 2 * h[i] + h[i - 1], w2 = h[i] + 2 * h[i - 1];
+      m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+    }
+  }
+  let idx = 0;
+  while (idx < n - 2 && t > ts[idx + 1]) idx++;
+  const u = (t - ts[idx]) / h[idx], u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * vs[idx] + (u3 - 2 * u2 + u) * h[idx] * m[idx]
+    + (-2 * u3 + 3 * u2) * vs[idx + 1] + (u3 - u2) * h[idx] * m[idx + 1];
+}
+
+function caminhoSuave(t, chaves) {
+  if (!chaves?.length) return 0;
+  if (chaves.length === 1) return typeof chaves[0][1] === 'number' ? chaves[0][1] : { ...chaves[0][1] };
+  const ts = chaves.map((c) => c[0]);
+  if (typeof chaves[0][1] === 'number') return _hermiteEscalar(t, ts, chaves.map((c) => c[1]));
+  const out = {};
+  for (const k in chaves[0][1]) out[k] = _hermiteEscalar(t, ts, chaves.map((c) => c[1][k]));
+  return out;
+}
