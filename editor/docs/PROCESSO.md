@@ -137,6 +137,22 @@ O 10 usa o vídeo final mais recente; quando há o de legenda e o de animação,
 
 Se a pasta do roteiro tem outro nome, use `--reel AAAA-MM-tema`.
 
+## Fechamento: efeitos, limpeza e postagem
+
+A ordem e o que perguntar estão no fim do [FASES.md](FASES.md). Os comandos:
+
+- `python efeitos.py <nome>`: lê o `efeitos.md` da pasta do conteúdo, monta uma folha de 8 quadros por efeito em `efeitos/`
+  e refaz `projeto/catalogo-efeitos.md`, com os efeitos de todos os vídeos.
+- `python limpar.py`: o tamanho de cada bancada. `python limpar.py <nome>`: confere e simula. Com `--confirmar`, copia as
+  gravações para `gravacoes/` e o código, os cortes e as imagens usadas para `edicao/bancada/`, compara as cópias e manda a
+  bancada inteira para a Lixeira (no Mac e no Linux, para `_lixeira/`), em uma pasta só, com um script que devolve tudo.
+  Recusa se faltar algo, se um arquivo não abrir, se o Acabamento não estiver aprovado, se a bancada foi mexida há menos
+  de 30 minutos ou se houver nela um arquivo `.nao-limpar`.
+- `python limpar.py <nome> --reabrir`: traz a bancada de volta, sem escrever por cima do que existe.
+- `python limpar.py --teste teste-<nome>`: descarta uma bancada de teste, que não tem pasta de conteúdo.
+- `python arquivar-post.py <pasta do conteúdo> --data DD/MM/AAAA --final v2/<arquivo>.mp4`: depois da postagem, simula a
+  arrumação da pasta (dia no nome, `final/` e `versoes/`) e corrige os caminhos nos textos. Com `--confirmar`, faz.
+
 ## Peças do projeto
 
 ```
@@ -152,7 +168,7 @@ editor-video/
 │   ├── soundtracks/           trilhas do autor do editor (livres)
 │   └── sound-effects/         codigo/, earshot/ e kenney-*/ (livres); mixkit/ e pixabay/ (só locais)
 ├── ferramentas/               programas de terceiros: deep-filter.exe
-├── projeto/                   o que é deste projeto: vocabulario.md, historico-estilos.md
+├── projeto/                   o que é deste projeto: vocabulario.md, historico-estilos.md, catalogo-efeitos.md
 └── videos/<nome>/             um vídeo por pasta (com motion/ quando há animação)
 ```
 
@@ -174,6 +190,7 @@ editor-video/
 | `ferramentas/deep-filter.exe` | DeepFilterNet (redução de ruído do 06) |
 | `projeto/vocabulario.md` | termos que a transcrição costuma errar (do negócio do usuário) |
 | `projeto/historico-estilos.md` | estilos já usados nos vídeos deste projeto (o briefing lê para não repetir) |
+| `projeto/catalogo-efeitos.md` | efeitos já usados, com folha de quadros e como refazer (criado pelo `efeitos.py`) |
 
 ## Armadilhas
 

@@ -10,6 +10,7 @@ Uso:
 
 A pasta do reel é Operacao/marketing/organico/reels/AAAA-MM-<nome>/. Se não existe, é criada com o mês atual.
 Com outro nome, use --reel. Com o editor sozinho (fora do Consultório OS), a pasta é entregas/AAAA-MM-<nome>/.
+Depois que o post vai ao ar, o arquivar-post.py põe o dia no nome (AAAA-MM-DD-<nome>) e a pasta continua sendo achada.
 
 O que sai, em <reel>/:
     transcricao/texto-corrido.md    a fala inteira, em parágrafos
@@ -60,13 +61,14 @@ FRASES_POR_PARAGRAFO = 4
 LINHA_MAXIMA = (160, 10.0)     # letras e segundos por linha do por-tempo.md
 AVISO = "Transcrição automática: confira nomes, números e palavras curtas antes de publicar.\n\n"
 DA_EDICAO = ["montagem.json", "etapas/04-sem-erros/analise-erros.json", "etapas/05-suavizados/relatorio-transicoes.json",
-             "etapas/07-ritmo/relatorio-ritmo.json", "motion/cena.html",
+             "etapas/07-ritmo/relatorio-ritmo.json", "motion/cena.html", "motion/cena-rascunho-aprovado.html",
              "motion/dados.js", "motion/grade.js", "motion/trilha.py", "motion/roteiro.txt"]
 
 DESCRICAO = {
     "roteiro.md": "Roteiro original e legenda do post",
     "andamento.md": "Em que fase o vídeo está e o que foi decidido",
     "briefing.md": "Direção visual, cenas e ficha dos elementos",
+    "efeitos.md": "Histórico dos efeitos: quando aparecem e como refazer",
     "transcricao/texto-corrido.md": "A fala inteira, em texto corrido",
     "transcricao/por-tempo.md": "A fala com o tempo de cada frase",
     "transcricao/legenda.srt": "Legenda para importar em outro programa",
@@ -133,6 +135,17 @@ def conferir_final(video):
         print("  Clarões: nenhum")
 
 
+def nome_do_reel(reel, nome=None):
+    """O nome do vídeo, sem a data: AAAA-MM-<nome> em produção, AAAA-MM-DD-<nome> depois de postado."""
+    if nome and eh_o_reel(reel, nome):
+        return nome                     # nome que começa com dois números não se confunde com o dia
+    return re.sub(r"^\d{4}-\d{2}(-\d{2})?-", "", reel.name)
+
+
+def eh_o_reel(reel, nome):
+    return bool(re.fullmatch(r"\d{4}-\d{2}(-\d{2})?-" + re.escape(nome), reel.name))
+
+
 def achar_reel(nome, informado):
     if informado:
         p = Path(informado)
@@ -140,15 +153,16 @@ def achar_reel(nome, informado):
         if not p.is_dir():
             raise FileNotFoundError(f"pasta do reel não encontrada: {p}")
         return p
-    achados = [p for p in REELS.glob(f"*-{nome}") if p.is_dir() and p.name[:7].replace("-", "").isdigit()
-               and p.name[8:] == nome]
+    achados = [p for p in REELS.glob(f"*-{nome}") if p.is_dir() and eh_o_reel(p, nome)]
     if len(achados) > 1:
-        raise FileNotFoundError(f"{len(achados)} pastas AAAA-MM-{nome} em {REELS}: diga qual com --reel")
+        raise FileNotFoundError(f"{len(achados)} pastas de {nome} em {REELS}: diga qual com --reel")
     return achados[0] if achados else REELS / f"{date.today():%Y-%m}-{nome}"
 
 
 def proxima_versao(reel):
-    feitas = [int(p.name[1:]) for p in reel.glob("v*") if p.is_dir() and p.name[1:].isdigit()]
+    """A versão seguinte à maior já feita, contando as que foram arquivadas em versoes/ e a que foi ao ar (final/<nome>-vN)."""
+    feitas = [int(p.name[1:]) for p in [*reel.glob("v*"), *reel.glob("versoes/v*")] if p.is_dir() and p.name[1:].isdigit()]
+    feitas += [int(n[1]) for p in reel.glob("final/*") if (n := re.search(r"-v(\d+)$", p.stem))]
     return f"v{max(feitas, default=0) + 1}"
 
 
@@ -218,10 +232,10 @@ def gravar_transcricao(nome, reel, video):
             paragrafos.append(" ".join(atual))
             atual = []
     pasta = reel / "transcricao"
-    gravar_texto(pasta / "texto-corrido.md", f"# {reel.name[8:] or nome}: a fala em texto corrido\n\n{AVISO}" + "\n\n".join(paragrafos) + "\n")
+    gravar_texto(pasta / "texto-corrido.md", f"# {nome_do_reel(reel, nome)}: a fala em texto corrido\n\n{AVISO}" + "\n\n".join(paragrafos) + "\n")
     linhas = [f"| {relogio(f[0]['inicio'])} | {relogio(max(f[-1]['fim'], f[-1]['inicio']))} | {legenda.juntar(f)} |"
               for frase in frases for f in legenda.dividir_frase(frase, *LINHA_MAXIMA)]
-    gravar_texto(pasta / "por-tempo.md", f"# {reel.name[8:] or nome}: a fala por tempo\n\nMinuto e segundo no vídeo montado. {AVISO}"
+    gravar_texto(pasta / "por-tempo.md", f"# {nome_do_reel(reel, nome)}: a fala por tempo\n\nMinuto e segundo no vídeo montado. {AVISO}"
                  "| Início | Fim | Fala |\n|---|---|---|\n" + "\n".join(linhas) + "\n")
     blocos = legenda.agrupar(palavras, legenda.MAX_CARACTERES_PADRAO, legenda.MAX_DURACAO_PADRAO, legenda.PAUSA_QUEBRA_PADRAO)
     itens = legenda.montar_legendas(blocos, argparse.Namespace(
@@ -283,18 +297,27 @@ def escrever_indice(nome, reel, atual):
     conhecidos = [r for r in DESCRICAO if (reel / r).is_file()]
     linhas += [f"| `{r}` | {DESCRICAO[r]} | {tamanho(reel / r)} |" for r in conhecidos]
     outros = sorted(p for p in reel.rglob("*") if p.is_file() and p.name != "ARQUIVOS.md" and not p.name.startswith(".")
-                    and p.relative_to(reel).as_posix() not in conhecidos)
+                    and p.relative_to(reel).as_posix() not in conhecidos
+                    and p.relative_to(reel).parts[0] != "efeitos" and p.relative_to(reel).parts[:2] != ("edicao", "bancada"))
     for p in outros:
         r = p.relative_to(reel).as_posix()
         pasta = r.split("/")[0]
         texto = {"edicao": "Cópia de arquivo da edição", "rascunho": "Rascunho animado", "julgamentos": "Nota de um julgador",
-                 "gravacoes": "Gravação original"}.get(pasta, "")
+                 "gravacoes": "Gravação original", "final": "O que foi ao ar", "versoes": "Versão anterior"}.get(pasta, "")
         if not texto and pasta[0] == "v" and pasta[1:2].isdigit():
             texto = f"Versão {pasta}"
         if not texto and r.startswith("capa"):
             texto = "Capa"
         linhas.append(f"| `{r}` | {texto} | {tamanho(p)} |")
-    linhas += ["", f"Bancada (arquivos pesados do meio da edição): `{pastas.pasta_do_video(nome).relative_to(identidade.RAIZ).as_posix()}/`", ""]
+    for pasta, texto in (("efeitos", "Folha de quadros de cada efeito"), ("edicao/bancada", "Código, cortes, tempos e imagens que refazem a edição")):
+        quantos = sum(1 for p in (reel / pasta).rglob("*") if p.is_file())
+        if quantos:
+            linhas.append(f"| `{pasta}/` | {texto} ({quantos} arquivos) | |")
+    if (reel / "edicao" / "bancada").is_dir() and not pastas.pasta_do_video(nome).is_dir():
+        outra = "" if eh_o_reel(reel, nome) and reel.parent == REELS else f' --reel "{reel}"'
+        linhas += ["", f"Bancada limpa. Para mexer de novo na edição: `python editor/etapas/limpar.py {nome} --reabrir{outra}`", ""]
+    else:
+        linhas += ["", f"Bancada (arquivos pesados do meio da edição): `{pastas.pasta_do_video(nome).relative_to(identidade.RAIZ).as_posix()}/`", ""]
     (reel / "ARQUIVOS.md").write_text("\n".join(linhas), encoding="utf-8")
 
 
@@ -321,6 +344,8 @@ def main():
         if args.versao and not (args.versao[0] == "v" and args.versao[1:2].isdigit()):
             raise ValueError("--versao deve ser v1, v2...")
         if not args.conferir:
+            if args.versao and (reel / "versoes" / args.versao).is_dir():
+                raise ValueError(f"{args.versao} já foi arquivada em versoes/: rode sem --versao para criar a próxima")
             if args.fase == "final" and not args.versao:
                 args.versao = proxima_versao(reel)
             reel.mkdir(parents=True, exist_ok=True)
@@ -342,9 +367,9 @@ def main():
             origem = da_bancada(args.nome, args.video) if args.video else None
             if args.fase == "final":
                 origem = origem or video_final(args.nome)
-                destino = reel / args.versao / f"{reel.name[8:]}-{args.versao}.mp4"
+                destino = reel / args.versao / f"{nome_do_reel(reel, args.nome)}-{args.versao}.mp4"
             else:
-                destino = reel / "rascunho" / f"{reel.name[8:]}-rascunho.mp4"
+                destino = reel / "rascunho" / f"{nome_do_reel(reel, args.nome)}-rascunho.mp4"
             if origem and args.fase != "fala":
                 if origem.resolve().parent == destino.resolve().parent:
                     destino = reel / origem.resolve().relative_to(reel.resolve())     # já está na pasta da versão
@@ -359,10 +384,11 @@ def main():
             escrever_indice(args.nome, reel, atual)
             print(f"  -> {reel}")
         if args.fase == "final":
-            prontos = [atual] if atual else sorted(reel.glob(f"{args.versao or 'v*'}/*.mp4"), key=lambda p: p.stat().st_mtime)
+            prontos = [atual] if atual else sorted([*reel.glob(f"{args.versao or 'v*'}/*.mp4"), *([] if args.versao else reel.glob("final/*.mp4"))], key=lambda p: p.stat().st_mtime)
             if prontos:
                 conferir_final(prontos[-1])
-        faltam = [r for r in obrigatorios(args.fase, com_voz, args.versao) if not any(reel.glob(r))]
+        faltam = [r for r in obrigatorios(args.fase, com_voz, args.versao) if not any(reel.glob(r))
+                  and not (r == "v*/*.mp4" and any(reel.glob("final/*.mp4")))]       # já arquivado
         if args.fase != "fala" and not (reel / "audio" / "musica.wav").is_file():
             print("  [aviso] sem audio/musica.wav: certo só se o vídeo não tem música")
         if args.fase == "final" and not (reel / "roteiro.md").is_file():

@@ -147,8 +147,10 @@ flowchart TD
     subgraph FIM["Entrega e limpeza"]
         direction TB
         ENT_FIN["Salvar vídeo final, voz, música e transcrição\nna pasta de entrega (com checagem final)"]
-        LIMP["Enviar arquivos temporários para a Lixeira\n(opcional, só com sua confirmação)"]
-        ENT_FIN --> LIMP
+        EFE["Registrar os efeitos usados,\npara pedir igual em outro vídeo"]
+        LIMP["Guardar as gravações e mandar a pasta de trabalho\npara a Lixeira (só com sua confirmação)"]
+        POST["Depois de postar: pôr o dia no nome da pasta\ne separar o que foi ao ar"]
+        ENT_FIN --> EFE --> LIMP --> POST
     end
 
     APROV -->|"Sim, aprovado"| ENT_FIN
@@ -169,6 +171,9 @@ flowchart TD
 | 08 e 09 | Legenda gravada no vídeo (vários estilos) ou motion graphics feitos em código |
 | 10 adicionar música | Trilha sob a voz, com o volume baixando quando há fala |
 | 11 entregar | Guarda vídeo, voz, música e transcrição e mede o arquivo final (volume, pico e clarões) |
+| `efeitos.py` | Registra os efeitos de cada vídeo, com folha de quadros, para pedir igual depois |
+| `limpar.py` | Último passo: guarda as gravações, confere tudo e manda a pasta de trabalho para a Lixeira (só com o seu ok) |
+| `arquivar-post.py` | Depois da postagem: o dia no nome da pasta, `final/` com o que foi ao ar e `versoes/` com o resto |
 | `estudar-referencia.py` | Grade cega de primeira impressão no mudo e comparador A/B de referências |
 | `analisar-musica.py` | Estima BPM real, sugere `--inicio` para virada e exporta `grade.js` (grave, médio, agudo) |
 | `auditar-video.py` | Audita MP4 pós-render (BT.709, PTS, flash, bloco preto, ritmo), gera tiras, slit-scan 1:1 e player A/B |
@@ -220,7 +225,7 @@ editor/
                  julgadores/ (revisores) e motion/ (capítulos: curvas, câmera, GSAP, 3D, cartoon...)
 marca/           design.md (a identidade), KIT-DE-MARCA.md (a entrevista), fontes/, logo/, referencias/
 assets/          trilhas e efeitos sonoros, com as licenças
-projeto/         vocabulário da transcrição e histórico de estilos deste projeto
+projeto/         vocabulário da transcrição, histórico de estilos e catálogo de efeitos deste projeto
 ferramentas/     programas de terceiros (deep-filter), fora do git
 videos/<nome>/   um vídeo por pasta; do git só entram a cena e o briefing
 ```

@@ -43,14 +43,14 @@ palavras simples, sugira uma parecida com português completo e espere a decisã
 
 | Pasta | O que é |
 |---|---|
-| `editor/etapas/` | etapas 00 a 11 (Python), `analisar-ritmo.py`, `analisar-musica.py` (BPM/virada/`grade.js`), `estudar-referencia.py` (comparador A/B e gancho no mudo), `auditar-video.py` (pós-render + player A/B), `auditar-som.py` (loudness, fase mono e sincronia), `ouvir-mix.py` (sala A/B nivelada), `desempenho.py` (ajusta ao computador), `pastas.py` (onde fica cada arquivo) e `limpar.py` |
+| `editor/etapas/` | etapas 00 a 11 (Python), `analisar-ritmo.py`, `analisar-musica.py` (BPM/virada/`grade.js`), `estudar-referencia.py` (comparador A/B e gancho no mudo), `auditar-video.py` (pós-render + player A/B), `auditar-som.py` (loudness, fase mono e sincronia), `ouvir-mix.py` (sala A/B nivelada), `desempenho.py` (ajusta ao computador), `pastas.py` (onde fica cada arquivo), `efeitos.py` (histórico dos efeitos), `limpar.py` (limpeza no fim do vídeo) e `arquivar-post.py` (depois da postagem) |
 | `editor/motion/` | motor das animações: `render.mjs`, `musica.py` (fundo rápido), `compor.py` (trilha composta), `sfx.mjs`, `motor/`, `exemplos/`, `modelo-cena.html`, `modelos/` (3D), `profundidade/` (foto com profundidade) e `luz-real/` (Blender e Kaggle) |
 | `editor/docs/` | `FASES.md` (ordem do trabalho, aprovações e julgadores), `CRITERIOS.md` (o que faz um vídeo bom), `PROCESSO.md` (os comandos), `BRIEFING.md` (perguntas antes de criar animações), `LEGENDAS.md`, `RITMO.md`, `DESEMPENHO.md`, `MOTION.md` (regras de motion), `julgadores/` (fichas dos revisores) e `motion/` (capítulos de motion, lidos sob demanda a partir de `motion/LEIA-ANTES.md`) |
 | `editor/verificar.py` | checagem e instalação do ambiente |
 | `assets/` | `soundtracks/` e `sound-effects/`, cada um com `LEIAME.md` (licenças e registro de downloads) |
 | `ferramentas/` | programas de terceiros (`deep-filter.exe`; quem clona o repositório baixa, como o `verificar.py` explica) |
 | `marca/` | `design.md` (identidade completa: cores, fontes, legenda, logo, estilo, som, texto), `KIT-DE-MARCA.md` (a entrevista), `fontes/`, `logo/` e `referencias/` |
-| `projeto/` | o que é deste projeto: `vocabulario.md` e `historico-estilos.md` |
+| `projeto/` | o que é deste projeto: `vocabulario.md`, `historico-estilos.md` e `catalogo-efeitos.md` (criado pelo `efeitos.py`) |
 | `videos/<nome>/` | um vídeo por pasta; caminhos de cada etapa em `editor/etapas/pastas.py` |
 
 As etapas rodam de dentro de `editor/etapas/` (`python 03-remover-silencios.py <nome>`); o motor, da raiz
@@ -77,6 +77,8 @@ O agente não ouve áudio. Tudo o que depende de ouvido ou de gosto passa pelo u
 - **Revisão visual:** gere a folha de quadros (`--folha`), corrija os avisos do QA e olhe antes de mostrar e antes
   do render completo. Para acertar o ritmo com o usuário, use a prévia ao vivo (`render.mjs ... --previa`).
 - **Entrega:** terminou a fala ou aprovou o vídeo, rode o `11-entregar.py`.
+- **Fechamento:** todo vídeo aprovado termina com o histórico dos efeitos e a limpeza da bancada (simular, mostrar, esperar o
+  ok). Depois da postagem, `arquivar-post.py`. Passo a passo no fim do `FASES.md`.
 - **Música e efeitos sonoros:** o usuário avalia de ouvido.
 
 ## Revisores (julgadores)
@@ -109,7 +111,8 @@ ajudantes, faça a conferência da parte 3 do `CRITERIOS.md` e avise que a peça
 ## Proteções (não fazer sem o usuário pedir)
 
 - **Nunca apague arquivos de vez.** Para liberar espaço, use `limpar.py` (só simula; com `--confirmar`
-  manda para a Lixeira), e só com o ok do usuário para aquele vídeo.
+  manda a bancada para a Lixeira), e só com o ok do usuário para aquele vídeo. Se ele recusar, resolva o que falta: não
+  mova nem apague à mão. Quem esvazia a Lixeira é o usuário.
 - **Downloads** (sons, modelos 3D, fontes, o pacote de `editor/motion/profundidade/`) só com aprovação. Os modelos 3D
   do cartoon realista vêm de `node editor/motion/modelos/polyhaven/baixar.mjs` (CC0, perto de 110 MB). Assets novos, com licença que permita uso comercial
   em vídeo, e registrados no `LEIAME.md` da pasta (fonte, licença, data). Os sons de `mixkit/` e
