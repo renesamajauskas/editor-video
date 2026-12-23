@@ -5,20 +5,24 @@
 Copyright (c) Renê Samajauskas. Todos os direitos reservados.
 
 Este repositório e os scripts, documentação, motor de motion e configurações
-criados pelo autor são licenciados apenas para uso pessoal e estudo por quem
-recebeu acesso diretamente do autor.
+criados pelo autor podem ser usados por qualquer pessoa, de graça, para uso
+próprio e estudo, nas condições abaixo. O código é aberto para leitura, mas
+esta não é uma licença de código aberto (open source).
 
 1. O QUE ESTÁ AUTORIZADO
    - Instalar, rodar e adaptar o editor nos seus próprios computadores para
-     editar e publicar os seus próprios vídeos.
+     editar e publicar os seus próprios vídeos, inclusive os do seu trabalho
+     ou negócio.
    - Os vídeos, áudios e materiais finais que você produzir usando o editor
      pertencem integralmente a você.
    - Usar as ideias gerais e conceitos técnicos descritos no projeto.
 
 2. O QUE NÃO ESTÁ AUTORIZADO (SEM AUTORIZAÇÃO POR ESCRITO)
-   - Copiar, redistribuir, publicar em repositório público, emprestar, vender
-     ou reempacotar o código-fonte deste editor (no todo ou em parte) em
-     produtos próprios, cursos, comunidades ou serviços para terceiros.
+   - Vender, redistribuir, republicar ou reempacotar o código-fonte deste
+     editor, original ou adaptado (no todo ou em parte), em produtos próprios,
+     cursos, comunidades ou serviços para terceiros.
+   - Exceção: o fork dentro do próprio GitHub, que os termos da plataforma
+     permitem, desde que mantenha esta licença e os avisos de autoria.
 
 3. COMPONENTES E ASSETS DE TERCEIROS
    - Bibliotecas, modelos 3D, fontes, efeitos sonoros e trechos adaptados de
@@ -27,6 +31,11 @@ recebeu acesso diretamente do autor.
      arquivos de licença dentro do repositório.
    - As trilhas `assets/soundtracks/soundtrack-lofi*.mp3`, criadas pelo autor,
      são disponibilizadas sob licença CC0 1.0 (Domínio Público).
+
+4. SEM GARANTIA
+   - O editor é fornecido como está, sem garantia de nenhum tipo. Na medida
+     permitida pela lei, o autor não responde por perdas causadas pelo uso.
+     Guarde cópia das suas gravações.
 
 Para solicitar autorização comercial ou permissão de cópia de trechos específicos
 de código, fale diretamente com o autor.

@@ -232,7 +232,8 @@ videos/<nome>/   um vídeo por pasta; do git só entram a cena e o briefing
 
 ## Licença
 
-O código próprio deste editor é licenciado para **uso pessoal** (todos os direitos reservados). Leia [LICENSE](LICENSE).
+Qualquer pessoa pode usar o editor de graça para fazer os próprios vídeos, inclusive os do seu trabalho, e estudar o código. Não pode
+revender nem redistribuir o código. Os vídeos que você faz são seus. Leia [LICENSE](LICENSE).
 
 ## Licenças de terceiros e assets
 
