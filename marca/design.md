@@ -55,7 +55,7 @@ O editor lê os nomes em negrito desta seção. Os arquivos .ttf ou .otf vão em
 - Arquivos do logo: [em `marca/logo/`: versão clara, escura e só o símbolo]
 - Onde o logo aparece: [ex.: só no fecho, nunca no meio do vídeo]
 - Ícones: [ex.: traço fino (Lucide)]
-- Personagem da marca no cartoon: [não usa, ou como é: cabelo, roupa, acessório, cor]
+- Personagem da marca no cartoon (opcional): [não usa, ou como é: cabelo, roupa, acessório, cor]
 
 ## 6. Estilo visual e de movimento
 

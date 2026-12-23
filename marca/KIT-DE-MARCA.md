@@ -27,7 +27,8 @@ O objetivo é preencher todas as seções do `design.md` com a pessoa, sem ela p
    português completo. Download só com o ok dela; os arquivos vão em `marca/fontes/`. Depois rode
    `python editor/etapas/conferir-fontes.py` para checar os acentos.
 4. **Legenda:** siga `editor/docs/LEGENDAS.md`. Se já houver um vídeo dela, mostre a comparação de estilos nele.
-5. **Logo e elementos:** onde o logo aparece, que ícones usar e se a marca terá um personagem no cartoon.
+5. **Logo e elementos:** onde o logo aparece, que ícones usar e, só se ela quiser usar cartoon (opcional), como é
+   o personagem da marca. Se ela não quiser, escreva "não usa".
 6. **Estilo e movimento:** fundo claro ou escuro, temperamento (mostre os exemplos de
    `editor/motion/exemplos/temperamentos/`), referências que gosta e o que nunca usar.
 7. **Som:** música, efeitos e assuntos em que o som sai.

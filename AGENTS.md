@@ -27,7 +27,7 @@ As cores e fontes vêm de `marca/design.md`. Se ele ainda tiver `STATUS: PENDENT
 edição ofereça montar o kit de marca: uma entrevista que segue `marca/KIT-DE-MARCA.md` e preenche o `design.md`
 inteiro (cores, fontes, legenda, logo, estilo, som e texto). Antes de propor qualquer peça, releia as seções 1 e 5 a 8
 dele: preferências e o que nunca usar. Antes de escrever qualquer cena com
-movimento, leia `editor/docs/MOTION.md` (regras, formatos, mão e seta do mouse em 3D, cartoon e direção) e, dos
+movimento, leia `editor/docs/MOTION.md` (regras, formatos, mão e seta do mouse em 3D, direção e cartoon, que é opcional e só entra se a pessoa pedir ou escolher) e, dos
 capítulos de `editor/docs/motion/`, só os que a peça usa (o índice é `editor/docs/motion/LEIA-ANTES.md`).
 
 ## Legendas

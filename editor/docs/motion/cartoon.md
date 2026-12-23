@@ -1,8 +1,8 @@
-# Cartoon: personagem de desenho em mundo 3D
+# Cartoon (opcional): personagem de desenho em mundo 3D
 
 Dois visuais, escolhidos no briefing. Uma peça usa um só. Peças em `editor/motion/motor/cartoon/`. Parte do código (contorno, luz, texturas, desfoque de lente) é adaptada de um projeto MIT de terceiros: o aviso está em `editor/motion/motor/cartoon/LICENCA-MIT.txt` e vai junto em toda cópia.
 
-Este guia só é lido quando a peça usa cartoon.
+**Opcional.** O padrão é não usar: entra só se a pessoa pedir ou escolher no briefing. Este guia só é lido nesse caso. Os modelos 3D do Poly Haven e o Blender servem só ao cartoon realista, e o resto do editor funciona sem eles.
 
 ## Visual 1: cartoon com contorno
 

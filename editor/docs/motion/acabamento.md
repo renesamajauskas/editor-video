@@ -35,4 +35,4 @@ Regras:
 - Brilho forte sobre fundo claro estoura a imagem: suba o limiar ou zere a força naquele trecho.
 - Meça o texto (`offsetWidth`) só quando ele estiver visível; medido escondido dá zero.
 
-Adaptação de Renê Samajauskas, a partir de um guia de motion recebido de terceiro.
+Autoria: Renê Samajauskas.

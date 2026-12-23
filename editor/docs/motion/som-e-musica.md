@@ -30,4 +30,4 @@ Como pensar a trilha: mapa de seções escrito antes (intro, partes, pausa, drop
 
 Sons baixados de bancos externos (Pixabay e afins) ficam na pasta privada de quem baixou e nunca entram no template nem em pacote distribuído.
 
-Adaptação de Renê Samajauskas, a partir de um guia de motion recebido de terceiro.
+Autoria: Renê Samajauskas.

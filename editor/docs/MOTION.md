@@ -64,9 +64,9 @@ Peças `mao3d`, `pinca3d` e `seta3d` de `motor/interacao3d.js`. Mão para tela d
 - A cena com 3D precisa do `importmap` do Three.js e de `<script type="module">`: copie do exemplo.
 - Modelo 3D baixado de fora só entra com a licença conferida.
 
-## 6. Cartoon: personagem de desenho em mundo 3D
+## 6. Cartoon (opcional): personagem de desenho em mundo 3D
 
-Só quando a peça usa. Guia completo: `editor/docs/motion/cartoon.md`. Dois visuais, um por peça:
+O padrão é não usar. Entra só se a pessoa pedir ou escolher no briefing; a IA pode sugerir como uma das opções, com o motivo, mas não põe por conta própria. Quem não usa pode ignorar esta seção e não precisa baixar nem instalar nada dela. Guia completo: `editor/docs/motion/cartoon.md`. Dois visuais, um por peça:
 
 - **Cartoon com contorno** (`motor/cartoon/camada.js`): mundo 3D desenhado, personagem palito em cartão que encara a câmera.
 - **Palito no mundo real** (`motor/cartoon/camada-realista.js`): ambiente o mais realista possível e o boneco sempre desenho, agora com volume (`palito-volume.js`).

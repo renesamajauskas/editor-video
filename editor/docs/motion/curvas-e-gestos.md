@@ -48,4 +48,4 @@ Duas regras que o `checarCadeia` confere:
 
 A cena declara `window.CHECAR = () => checarCadeia([{ nome, movimentos }, ...])`. A folha de quadros (`render.mjs --quadros` e `09 --folha`) imprime os avisos.
 
-Adaptação de Renê Samajauskas, a partir de um guia de motion recebido de terceiro.
+Autoria: Renê Samajauskas.

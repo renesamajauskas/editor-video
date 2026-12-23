@@ -28,7 +28,7 @@ O vídeo inteiro leva minutos; revisar não precisa esperar por ele. A ordem é 
 | [3d.md](3d.md) | Mockup de celular, objetos (comida, halter, prato), texto 3D, gráfico 3D, luz e bloom. |
 | [som-e-musica.md](som-e-musica.md) | Efeitos sonoros casados com o gesto, trilha composta para a peça (`compor.py`), grade de batidas. |
 | [loop-e-leitura.md](loop-e-leitura.md) | Carrossel em loop, tempo de leitura, zona segura, primeiro quadro. |
-| [cartoon.md](cartoon.md) | Personagem de desenho em mundo 3D: cartoon com contorno ou Palito no mundo real (boneco 3D em ambiente realista), direção de cena e versão final com luz real. Só quando a peça usa cartoon. |
+| [cartoon.md](cartoon.md) | **Opcional.** Personagem de desenho em mundo 3D: cartoon com contorno ou Palito no mundo real (boneco 3D em ambiente realista), direção de cena e versão final com luz real. Só quando a pessoa pediu ou escolheu cartoon. |
 | [foto-profunda.md](foto-profunda.md) | Foto parada que ganha profundidade e câmera, em slide de carrossel ou cena de apoio. |
 
 ## Exemplos
@@ -45,4 +45,4 @@ O vídeo inteiro leva minutos; revisar não precisa esperar por ele. A ordem é 
 | `exemplos/cartoon-consultorio-volume/`, `cartoon-elenco-volume/`, `cartoon-geladeira-noite/`, `cartoon-sala-realista/`, `cartoon-consultorio-realista/` | Palito no mundo real (precisam dos modelos 3D baixados). |
 | `exemplos/foto-profunda/` | Foto com profundidade (precisa de uma foto sua e do mapa gerado). |
 
-Adaptação de Renê Samajauskas, a partir de um guia de motion recebido de terceiro.
+Autoria: Renê Samajauskas.

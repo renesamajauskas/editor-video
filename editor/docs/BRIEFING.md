@@ -17,6 +17,8 @@ entre opções; quem propõe é a IA.
   ([FASES.md](FASES.md), fase 2), porque ritmo só se julga em movimento. Em peça de uma cena só, aprove a tabela antes.
 - **Cada elemento tem papel.** Veja a parte 2 do [CRITERIOS.md](CRITERIOS.md).
 - **Direção com critério:** a IA propõe como diretor de cinema, com autonomia para inventar cena, enfeite e som. O centro é a história da peça, não quem aparece nela. Cada elemento da tabela passa nos 4 testes de `MOTION.md` (seção 7): conta a história, encaixa no todo, é plausível e está na medida. O que não passa sai antes de mostrar.
+- **Cartoon é opcional:** o personagem de desenho fica de fora, a não ser que a pessoa peça ou escolha. A IA pode sugerir
+  como uma das direções, com o motivo; "você escolhe" não conta como escolha de cartoon.
 - **"Tanto faz" e "você escolhe" são respostas válidas:** siga a recomendação e anote isso no briefing.
 
 ## Vídeo só de motion (sem voz)

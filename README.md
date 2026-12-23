@@ -190,8 +190,8 @@ e monta o MP4, então o vídeo sai liso em qualquer computador. Ele traz:
 - **Acabamento:** grão, brilho, glitch, varridas, track matte, paralaxe.
 - **GSAP:** texto entrando por máscara, traço se desenhando, ícone virando outro, cartões se reorganizando.
 - **3D (Three.js):** mockup de celular, objetos, texto 3D, mão e seta do mouse tocando numa tela.
-- **Cartoon:** personagem de desenho em mundo 3D, em dois visuais (com contorno, ou boneco desenhado dentro de um
-  ambiente realista com modelos do Poly Haven).
+- **Cartoon (opcional):** personagem de desenho em mundo 3D, em dois visuais (com contorno, ou boneco desenhado dentro de um
+  ambiente realista com modelos do Poly Haven). Só entra se você pedir; sem ele, o resto do editor funciona igual.
 - **Foto com profundidade:** uma foto parada ganha câmera e profundidade (Depth Anything V2, local).
 - **Luz real (opcional):** a versão final do cartoon realista calculada no Blender, no seu computador ou de graça no Kaggle.
 - **Som:** 61 efeitos sintetizados em código, música lo-fi no ritmo da edição e trilha composta para a peça.
@@ -250,7 +250,7 @@ O código próprio deste editor é licenciado para **uso pessoal** (todos os dir
 | DeepFilterNet | MIT/Apache 2.0 | Baixado à parte |
 | FFmpeg, Blender | GPL | Instalados à parte, não acompanham o projeto |
 | Efeitos sintetizados, Kenney e Earshot | CC0 (Kenney/sintetizados), MIT + modelos CC0 (Earshot) | `assets/sound-effects/LEIAME.md` e `earshot/LEIAME.md` |
-| Auditoria pós-render, sala A/B, comparador de referências, análise musical, render retomável e curvas adaptados de [Leonxlnx/cinetic](https://github.com/Leonxlnx/cinetic) | MIT | `editor/etapas/` e `editor/motion/` |
+| Auditoria pós-render, sala A/B, comparador de referências, análise musical, render retomável e curvas adaptados de [Leonxlnx/cinetic](https://github.com/Leonxlnx/cinetic) | MIT | `editor/LICENCA-cinetic.txt` |
 | Sons do Mixkit e do Pixabay | Proíbem redistribuir | Nunca entram no repositório: ficam só no computador de quem baixou |
 
 ## Privacidade

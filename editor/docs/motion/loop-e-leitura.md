@@ -23,4 +23,4 @@ As margens de cada formato (Reels, anúncio, Stories, carrossel) ficam numa tabe
 
 Vídeo só de motion pode sair a 60 fps: `09-motion-graphics.py <nome> --preparar --sem-video --duracao 60 --fps 60`. Renderize de novo com o mesmo `--fps` se o `dados.js` for regravado.
 
-Adaptação de Renê Samajauskas, a partir de um guia de motion recebido de terceiro.
+Autoria: Renê Samajauskas.

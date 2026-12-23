@@ -1,5 +1,5 @@
 // Gestos vivos: a física dos movimentos do motor. Script clássico, carregado depois de motor.js.
-// Adaptação de Renê Samajauskas, a partir de um guia de motion recebido de terceiro.
+// Autoria: Renê Samajauskas.
 //
 // Ideia central: um gesto é uma cadeia de movimentos pequenos, cada um com a sua curva, somados no
 // mesmo elemento. O próximo começa enquanto o anterior ainda assenta (passagem de bastão), e quem

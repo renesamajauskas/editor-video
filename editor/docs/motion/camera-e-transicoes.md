@@ -81,4 +81,4 @@ Regras que valem para toda transição invisível:
 
 Câmera e transição servem à história: mudar de assunto, mostrar que uma coisa leva à outra, revelar o todo. Uma peça curta com um assunto só muitas vezes não precisa de transição nenhuma.
 
-Adaptação de Renê Samajauskas, a partir de um guia de motion recebido de terceiro.
+Autoria: Renê Samajauskas.
